@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="kk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Жылу — әкімдікке есеп</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<meta name="theme-color" content="#f2f2f7">
+<style>
+  /* Пультпен бір стиль (iOS жүйелік түстері, ашық режим) */
+  :root { color-scheme: light;
+    --bg: #f2f2f7; --card: #fff; --card2: #f2f2f7; --text: #000; --muted: rgba(60,60,67,.6); --line: rgba(60,60,67,.16);
+    --fill: rgba(118,118,128,.12); --accent: #007aff; --tint: rgba(0,122,255,.1);
+    --ok: #34c759; --okText: #248a3d; --warn: #ff9500; --warnText: #c93400; --danger: #ff3b30; --dangerText: #d70015;
+    --bar: rgba(249,249,249,.8); --shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.04); }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased;
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif; }
+  button, input, select { font-family: inherit; }
+  .topbar { position: sticky; top: 0; z-index: 10; background: var(--bar); border-bottom: .5px solid var(--line);
+    -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); }
+  header { max-width: 1180px; margin: 0 auto; padding: 12px 16px 10px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -.02em; }
+  header p { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; }
+  .links { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .links a, .links button { min-height: 34px; display: inline-flex; align-items: center; color: var(--accent); background: var(--fill);
+    text-decoration: none; border: 0; border-radius: 17px; padding: 6px 14px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  main { padding: 16px 16px 80px; max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  section { background: var(--card); border-radius: 16px; padding: 16px; box-shadow: var(--shadow); }
+  h2 { margin: 0 0 10px; font-size: 19px; letter-spacing: -.01em; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .hint { color: var(--muted); font-size: 13.5px; }
+  .seg { display: inline-flex; gap: 2px; padding: 2px; background: var(--fill); border-radius: 10px; }
+  .seg button { border: 0; background: none; padding: 7px 16px; border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer; }
+  .seg button.on { background: var(--card); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .toggle { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; cursor: pointer; }
+  .demo { background: rgba(255,149,0,.16); color: var(--warnText); border-radius: 12px; padding: 10px 14px; font-weight: 600; font-size: 14px; }
+  .stats { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .stat { background: var(--card2); border-radius: 14px; padding: 12px 14px; }
+  .stat b { display: block; font-size: 28px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .stat span { color: var(--muted); font-size: 13px; }
+  .stat.bad b { color: var(--dangerText); } .stat.good b { color: var(--okText); }
+  .stage { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+  .stage div { background: var(--card2); border-radius: 14px; padding: 12px 14px; }
+  .stage b { font-size: 24px; font-variant-numeric: tabular-nums; }
+  .stage small { display: block; color: var(--muted); font-size: 12.5px; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; padding: 8px; border-bottom: .5px solid var(--line); vertical-align: top; font-variant-numeric: tabular-nums; }
+  th { color: var(--muted); font-weight: 500; white-space: nowrap; }
+  td.num, th.num { text-align: right; }
+  .w { color: var(--warnText); font-weight: 600; } .b { color: var(--dangerText); font-weight: 600; } .g { color: var(--okText); font-weight: 600; }
+  .bars { display: grid; gap: 8px; }
+  .bar { display: grid; grid-template-columns: 110px 1fr 160px; gap: 10px; align-items: center; font-size: 14px; }
+  .bar i { display: block; height: 14px; border-radius: 7px; background: var(--accent); min-width: 2px; }
+  .note { font-size: 12.5px; color: var(--warnText); margin: 8px 0 0; }
+  .empty { color: var(--muted); padding: 20px; text-align: center; }
+  #login { position: fixed; inset: 0; z-index: 99; background: var(--bg); display: flex; align-items: center; justify-content: center; }
+  #loginForm { background: var(--card); padding: 28px 22px; border-radius: 20px; box-shadow: var(--shadow); width: min(360px, 92vw); display: grid; gap: 10px; }
+  #loginForm h2 { margin: 0 0 6px; font-size: 22px; }
+  #loginForm input { padding: 12px 14px; font-size: 17px; border: 0; border-radius: 10px; background: var(--fill); }
+  #loginForm button { min-height: 48px; font-size: 17px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; }
+  #lErr { color: var(--dangerText); margin: 0; font-size: 14px; } #lErr:empty { display: none; }
+  @media (max-width: 600px) { .bar { grid-template-columns: 80px 1fr; } .bar span:last-child { grid-column: 1 / -1; } header h1 { font-size: 21px; } }
+</style>
+</head>
+<body>
+<div id="login">
+  <form id="loginForm">
+    <h2>📊 Әкімдікке есеп</h2>
+    <input id="lEmail" type="email" placeholder="Email" autocomplete="username" required>
+    <input id="lPass" type="password" placeholder="Құпия сөз / Пароль" autocomplete="current-password" required>
+    <button type="submit">Кіру / Войти</button>
+    <p id="lErr"></p>
+  </form>
+</div>
+<div class="topbar"><header>
+  <div><h1 data-t="title"></h1><p data-t="sub"></p></div>
+  <div class="links">
+    <span class="hint" id="who"></span>
+    <button id="langBtn">RU</button>
+    <button id="xlsBtn" data-t="xls"></button>
+    <button id="outBtn" data-t="out"></button>
+  </div>
+</header></div>
+<main>
+  <section>
+    <div class="row">
+      <div class="seg" id="period"><button data-p="1" data-t="pToday"></button><button data-p="7" data-t="p7"></button><button data-p="30" data-t="p30"></button></div>
+      <label class="toggle"><input type="checkbox" id="demoChk"> <span data-t="demoChk"></span></label>
+      <span class="hint" id="state"></span>
+    </div>
+    <p class="demo" id="demoBar" hidden data-t="demoBar"></p>
+    <div class="stats" id="kpi" style="margin-top:14px"></div>
+  </section>
+  <section>
+    <h2 data-t="hTimes"></h2>
+    <div class="stage" id="times"></div>
+  </section>
+  <section>
+    <h2 data-t="hRate"></h2>
+    <div class="table-wrap"><table id="rate"></table></div>
+    <p class="note" data-t="norm"></p>
+  </section>
+  <section>
+    <h2 data-t="hDist"></h2>
+    <div class="bars" id="dist"></div>
+  </section>
+</main>
+<script>
+// ---------- Мәтіндер ----------
+const T = {
+  kk: { title: '📊 Жылу шағымдары — әкімдікке есеп', sub: 'КСК, ОСИ және сантехниктер шағымдарды қалай өңдеді, әрекет ету мерзімі',
+    xls: '⬇ Excel', out: 'Шығу', pToday: 'Бүгін', p7: '7 күн', p30: '30 күн', demoChk: 'ДЕМО-тарих қосу',
+    demoBar: 'ДЕМО-деректер: 30 күндік шартты тарих қосылған. Нақты есеп үшін белгіні алып тастаңыз.',
+    kComplaints: 'шағым', kInc: 'инцидент (үй)', kSent: 'орындаушыға жіберілді', kDone: 'орындалды', kOk: 'тұрғындар растады',
+    kBad: 'тұрғындар қайтарды', kWork: 'жұмыста', kNoOne: 'орындаушысыз',
+    hTimes: 'Әрекет ету мерзімі (орташа · медиана)', s1: 'Шағым → диспетчер жіберді', s2: 'Жіберілді → орындаушы қабылдады', s3: 'Қабылдады → орындалды', s4: 'Толық цикл: шағым → орындалды',
+    hRate: 'КСК / ОСИ және сантехниктер рейтингі', cName: 'Орындаушы', cDist: 'Аудан', cRole: 'Кімге', cTasks: 'Тапсырма', cDone: 'Орындалды', cReact: 'Қабылдау (орт.)', cWork: 'Орындау (орт.)', cOk: 'Растады', cBad: 'Қайтарды', cLate: 'Кешікті',
+    chair: 'төраға', plumber: 'сантехник', none: 'Деректер жоқ — кезеңді ұзартыңыз не ДЕМО-тарихты қосыңыз',
+    norm: '⚠ «Кешікті» шегі шартты: қабылдау 1 сағаттан, орындау 24 сағаттан кейін. Нормативті әкімдікпен/ТКШ-мен нақтылау керек.',
+    hDist: 'Аудандар бойынша', dCnt: 'шағым', dCycle: 'орт. цикл', min: 'мин', h: 'сағ', d: 'күн',
+    loading: 'Жүктелуде…', denied: 'Бұл бетке рұқсат жоқ', upd: 'Жаңартылды' },
+  ru: { title: '📊 Жалобы на отопление — отчёт для акимата', sub: 'Как КСК, ОСИ и сантехники отработали жалобы, сроки реагирования',
+    xls: '⬇ Excel', out: 'Выйти', pToday: 'Сегодня', p7: '7 дней', p30: '30 дней', demoChk: 'Добавить ДЕМО-историю',
+    demoBar: 'ДЕМО-данные: добавлена условная история за 30 дней. Для реального отчёта снимите галочку.',
+    kComplaints: 'жалоб', kInc: 'инцидентов (домов)', kSent: 'отправлено исполнителям', kDone: 'выполнено', kOk: 'подтвердили жители',
+    kBad: 'вернули жители', kWork: 'в работе', kNoOne: 'без исполнителя',
+    hTimes: 'Сроки реагирования (среднее · медиана)', s1: 'Жалоба → диспетчер отправил', s2: 'Отправлено → исполнитель принял', s3: 'Принял → выполнено', s4: 'Полный цикл: жалоба → выполнено',
+    hRate: 'Рейтинг КСК / ОСИ и сантехников', cName: 'Исполнитель', cDist: 'Район', cRole: 'Кому', cTasks: 'Заявок', cDone: 'Выполнено', cReact: 'Принял (ср.)', cWork: 'Выполнил (ср.)', cOk: 'Подтвердили', cBad: 'Вернули', cLate: 'Просрочено',
+    chair: 'председатель', plumber: 'сантехник', none: 'Нет данных — увеличьте период или включите ДЕМО-историю',
+    norm: '⚠ Пороги «просрочено» условные: принял позже 1 часа, выполнил позже 24 часов. Норматив уточнить у акимата/ЖКХ.',
+    hDist: 'По районам', dCnt: 'жалоб', dCycle: 'ср. цикл', min: 'мин', h: 'ч', d: 'д',
+    loading: 'Загрузка…', denied: 'Нет доступа к этой странице', upd: 'Обновлено' },
+};
+let lang = localStorage.getItem('akimat-lang') || 'kk';
+const t = k => T[lang][k] ?? k;
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const LATE_ACCEPT = 3600e3, LATE_DONE = 24 * 3600e3;  // шартты шектер (норматив емес)
+
+// ---------- Supabase: кіру және деректер (тек akimat_data функциясы — телефон, мәтін жоқ) ----------
+const CFG = window.JILU_CONFIG;
+const sb = supabase.createClient(CFG.url, CFG.key);
+let days = 7, real = null, rows = [];
+
+async function load() {
+  document.getElementById('state').textContent = t('loading');
+  const since = new Date(); since.setHours(0, 0, 0, 0); since.setDate(since.getDate() - (days - 1));
+  const { data, error } = await sb.rpc('akimat_data', { since: since.toISOString() });
+  if (error) { document.getElementById('state').textContent = '⚠ ' + (error.message.includes('forbidden') ? t('denied') : error.message); return; }
+  real = data; real.since = since.getTime();
+  render();
+  document.getElementById('state').textContent = `${t('upd')} ${new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`;
+}
+
+// ---------- ДЕМО-тарих: базаға жазылмайды, тек осы бетте есептеледі (тұрақты кездейсоқ сандар) ----------
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let x = Math.imul(seed ^ seed >>> 15, 1 | seed); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296; }; }
+function demoData(ksk) {
+  const R = rng(20261215), pick = a => a[Math.floor(R() * a.length)], out = { complaints: [], actions: [], feedback: [] };
+  const M = 60e3, H = 3600e3, now = Date.now();
+  // Әр орындаушының «мінезі»: жылдамдығы мен сапасы әртүрлі — рейтинг айырмашылығы көрінуі үшін
+  const prof = Object.fromEntries(ksk.map(k => [k.id, { speed: 0.4 + R() * 2.2, quality: 0.6 + R() * 0.38 }]));
+  let id = 1e9, num = 1e9;
+  for (let day = 29; day >= 0; day--) {
+    const n = 3 + Math.floor(R() * 7);
+    for (let i = 0; i < n; i++) {
+      const k = pick(ksk), r = pick(k.rules || [{ street: 'демо', from: 1, to: 50 }]), p = prof[k.id];
+      const house = r.from === r.to ? r.from : r.from + Math.floor(R() * Math.min(60, r.to - r.from + 1));
+      const key = `${r.street}|${house}|тепло`;
+      const t0 = now - day * 24 * H - Math.floor(R() * 14 * H) - 2 * H;
+      if (t0 > now) continue;
+      const cnt = 1 + Math.floor(R() * 4);
+      for (let c = 0; c < cnt; c++) out.complaints.push({ num: num++, at: new Date(t0 + c * Math.floor(R() * 40) * M).toISOString(), key, channel: R() < .6 ? 'Telegram' : 'Сайт' });
+      const tSend = t0 + (5 + R() * 55) * M;
+      if (tSend > now) continue;
+      const role = R() < .75 ? 'plumber' : 'chair';
+      const s = { id: id++, key, action: 'send', ksk: k.id, role, at: new Date(tSend).toISOString() };
+      out.actions.push(s);
+      const tAcc = tSend + (5 + R() * 70) * M * p.speed;
+      if (tAcc > now) continue;
+      out.actions.push({ id: id++, key, action: 'accept', ksk: k.id, role, at: new Date(tAcc).toISOString() });
+      const tDone = tAcc + (1 + R() * 16) * H * p.speed;
+      if (tDone > now) continue;
+      const d = { id: id++, key, action: 'done', ksk: k.id, role, at: new Date(tDone).toISOString() };
+      out.actions.push(d);
+      if (R() < .8) out.feedback.push({ key, done: d.id, ok: R() < p.quality, at: d.at });
+    }
+  }
+  return out;
+}
+
+// ---------- Есептеу ----------
+function merged() {
+  if (!real) return null;
+  const d = { complaints: [...real.complaints], actions: [...real.actions], feedback: [...real.feedback], ksk: real.ksk };
+  if (document.getElementById('demoChk').checked) {
+    const demo = demoData(real.ksk);
+    d.complaints.push(...demo.complaints); d.actions.push(...demo.actions); d.feedback.push(...demo.feedback);
+  }
+  const since = real.since, ts = x => Date.parse(x.at);
+  d.complaints = d.complaints.filter(c => ts(c) >= since);
+  d.actions.sort((a, b) => ts(a) - ts(b) || a.id - b.id);
+  return d;
+}
+const avg = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
+const med = a => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+function dur(ms) {
+  if (ms == null) return '—';
+  const m = Math.round(ms / 60e3);
+  if (m < 1) return `<1 ${t('min')}`;
+  if (m < 60) return `${m} ${t('min')}`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h} ${t('h')} ${m % 60} ${t('min')}`;
+  return `${Math.floor(h / 24)} ${t('d')} ${h % 24} ${t('h')}`;
+}
+function distOf(key, ksk) {
+  const [st, h] = key.split('|'), n = parseInt(h, 10);
+  const hit = (k, one) => (k.rules || []).some(r => st && st.startsWith(r.street) && (one ? r.from === r.to && n === r.from : (!n || (n >= r.from && n <= r.to))));
+  return ((n && ksk.find(k => hit(k, true))) || ksk.find(k => hit(k, false)) || {}).district || '—';
+}
+
+function compute(d) {
+  const ts = x => Date.parse(x.at), since = real.since;
+  const incKeys = new Set(d.complaints.map(c => c.key));
+  // Әр «жіберу»: қабылдау және орындау — сол КСК, сол инцидент, кейінгі әрекеттер
+  const cycles = d.actions.filter(a => a.action === 'send' && ts(a) >= since).map(s => {
+    const later = act => d.actions.find(a => a.action === act && a.key === s.key && a.ksk === s.ksk && ts(a) >= ts(s) && a.id !== s.id);
+    const acc = later('accept'), done = later('done');
+    // Осы жіберуге жататын шағымдар: сол үйдегі алдыңғы жіберу/орындалудан кейінгілер (48 сағаттан аспай);
+    // алдыңғы жұмыс кезінде келген шағымдар сол жұмысқа жатады
+    const prev = Math.max(-Infinity, ...d.actions.filter(a => (a.action === 'send' || a.action === 'done') && a.key === s.key && ts(a) < ts(s)).map(ts));
+    const from = Math.max(prev, ts(s) - 48 * 3600e3);
+    const first = d.complaints.filter(c => c.key === s.key && ts(c) <= ts(s) && ts(c) > from).map(ts).sort((a, b) => a - b)[0];
+    const fb = done ? d.feedback.filter(f => f.done === done.id && f.ok != null) : [];
+    return { s, acc, done, first, fb,
+      t1: first != null ? ts(s) - first : null, t2: acc ? ts(acc) - ts(s) : null,
+      t3: acc && done ? ts(done) - ts(acc) : null, t4: done && first != null ? ts(done) - first : null };
+  });
+  const sentKeys = new Set(cycles.map(c => c.s.key));
+  const fbs = cycles.flatMap(c => c.fb);
+  const kpi = {
+    complaints: d.complaints.length, inc: incKeys.size, sent: cycles.length, done: cycles.filter(c => c.done).length,
+    ok: fbs.length ? Math.round(100 * fbs.filter(f => f.ok).length / fbs.length) : null, bad: fbs.filter(f => !f.ok).length,
+    work: cycles.filter(c => !c.done).length, noOne: [...incKeys].filter(k => !sentKeys.has(k)).length,
+  };
+  const pick = f => cycles.map(f).filter(x => x != null && x >= 0);
+  const times = ['t1', 't2', 't3', 't4'].map(k => ({ k, a: avg(pick(c => c[k])), m: med(pick(c => c[k])), n: pick(c => c[k]).length }));
+  // Орындаушы = КСК/ОСИ + рөл (төраға / сантехник)
+  const by = {};
+  for (const c of cycles) {
+    const id = `${c.s.ksk}|${c.s.role || 'plumber'}`;
+    (by[id] = by[id] || { ksk: c.s.ksk, role: c.s.role || 'plumber', list: [] }).list.push(c);
+  }
+  const rate = Object.values(by).map(g => {
+    const k = d.ksk.find(x => x.id === g.ksk) || { name: g.ksk, district: '—' };
+    const f = g.list.flatMap(c => c.fb);
+    return { name: k.name, kind: k.kind, dist: k.district, role: g.role, tasks: g.list.length, done: g.list.filter(c => c.done).length,
+      react: avg(g.list.map(c => c.t2).filter(x => x != null)), work: avg(g.list.map(c => c.t3).filter(x => x != null)),
+      ok: f.length ? Math.round(100 * f.filter(x => x.ok).length / f.length) : null, bad: f.filter(x => !x.ok).length,
+      late: g.list.filter(c => (c.t2 != null && c.t2 > LATE_ACCEPT) || (c.t3 != null && c.t3 > LATE_DONE)).length };
+  }).sort((a, b) => b.tasks - a.tasks || (a.react ?? 9e15) - (b.react ?? 9e15));
+  const dist = {};
+  for (const c of d.complaints) { const ds = distOf(c.key, d.ksk); (dist[ds] = dist[ds] || { n: 0, cyc: [] }).n++; }
+  for (const c of cycles) if (c.t4 != null) { const ds = distOf(c.s.key, d.ksk); (dist[ds] = dist[ds] || { n: 0, cyc: [] }).cyc.push(c.t4); }
+  return { kpi, times, rate, dist };
+}
+
+// ---------- Көрсету ----------
+function render() {
+  const d = merged(); if (!d) return;
+  document.getElementById('demoBar').hidden = !document.getElementById('demoChk').checked;
+  rows = [];
+  const r = compute(d), k = r.kpi;
+  document.getElementById('kpi').innerHTML = [
+    ['', k.complaints, 'kComplaints'], ['', k.inc, 'kInc'], ['', k.sent, 'kSent'], ['good', k.done, 'kDone'],
+    ['good', k.ok == null ? '—' : k.ok + '%', 'kOk'], [k.bad ? 'bad' : '', k.bad, 'kBad'], ['', k.work, 'kWork'], [k.noOne ? 'bad' : '', k.noOne, 'kNoOne'],
+  ].map(([c, v, l]) => `<div class="stat ${c}"><b>${v}</b><span>${esc(t(l))}</span></div>`).join('');
+  const names = { t1: 's1', t2: 's2', t3: 's3', t4: 's4' };
+  document.getElementById('times').innerHTML = r.times.map(x => `<div><small>${esc(t(names[x.k]))}</small><b>${dur(x.a)}</b><small>медиана ${dur(x.m)} · n=${x.n}</small></div>`).join('');
+  const rt = document.getElementById('rate');
+  if (!r.rate.length) rt.innerHTML = `<tr><td class="empty">${esc(t('none'))}</td></tr>`;
+  else rt.innerHTML = `<tr><th>${t('cName')}</th><th>${t('cDist')}</th><th>${t('cRole')}</th><th class="num">${t('cTasks')}</th><th class="num">${t('cDone')}</th><th class="num">${t('cReact')}</th><th class="num">${t('cWork')}</th><th class="num">${t('cOk')}</th><th class="num">${t('cBad')}</th><th class="num">${t('cLate')}</th></tr>`
+    + r.rate.map(x => `<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.dist)}</td><td>${esc(t(x.role))}</td><td class="num">${x.tasks}</td><td class="num">${x.done}</td>
+      <td class="num ${x.react > LATE_ACCEPT ? 'w' : ''}">${dur(x.react)}</td><td class="num ${x.work > LATE_DONE ? 'w' : ''}">${dur(x.work)}</td>
+      <td class="num ${x.ok == null ? '' : x.ok >= 80 ? 'g' : x.ok < 60 ? 'b' : 'w'}">${x.ok == null ? '—' : x.ok + '%'}</td><td class="num ${x.bad ? 'b' : ''}">${x.bad}</td><td class="num ${x.late ? 'w' : ''}">${x.late}</td></tr>`).join('');
+  const ds = Object.entries(r.dist).sort((a, b) => b[1].n - a[1].n), max = Math.max(1, ...ds.map(([, v]) => v.n));
+  document.getElementById('dist').innerHTML = ds.length ? ds.map(([n, v]) => `<div class="bar"><b>${esc(n)}</b><i style="width:${Math.round(100 * v.n / max)}%"></i>
+    <span class="hint">${v.n} ${esc(t('dCnt'))} · ${esc(t('dCycle'))} ${dur(avg(v.cyc))}</span></div>`).join('') : `<div class="empty">${esc(t('none'))}</div>`;
+  // Excel үшін кесте
+  rows = [[t('cName'), t('cDist'), t('cRole'), t('cTasks'), t('cDone'), t('cReact'), t('cWork'), t('cOk'), t('cBad'), t('cLate')],
+    ...r.rate.map(x => [x.name, x.dist, t(x.role), x.tasks, x.done, dur(x.react), dur(x.work), x.ok == null ? '' : x.ok + '%', x.bad, x.late])];
+}
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-t]').forEach(el => el.textContent = t(el.dataset.t));
+  document.getElementById('langBtn').textContent = lang === 'kk' ? 'RU' : 'ҚАЗ';
+  document.querySelectorAll('#period button').forEach(b => b.classList.toggle('on', +b.dataset.p === days));
+  render();
+}
+document.getElementById('langBtn').onclick = () => { lang = lang === 'kk' ? 'ru' : 'kk'; localStorage.setItem('akimat-lang', lang); applyLang(); };
+document.getElementById('period').onclick = e => { const b = e.target.closest('button'); if (!b) return; days = +b.dataset.p; applyLang(); load(); };
+document.getElementById('demoChk').onchange = render;
+// Excel: CSV (UTF-8, BOM) — Excel қазақ әріптерімен ашады
+document.getElementById('xlsBtn').onclick = () => {
+  const csv = '﻿' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = `akimat-zhylu-${new Date().toISOString().slice(0, 10)}${document.getElementById('demoChk').checked ? '-DEMO' : ''}.csv`;
+  a.click();
+};
+document.getElementById('loginForm').onsubmit = async e => {
+  e.preventDefault();
+  const { error } = await sb.auth.signInWithPassword({ email: lEmail.value.trim(), password: lPass.value });
+  document.getElementById('lErr').textContent = error ? error.message : '';
+};
+document.getElementById('outBtn').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+let started = false;
+sb.auth.onAuthStateChange((_e, session) => {
+  if (!session) { document.getElementById('login').hidden = false; return; }
+  document.getElementById('login').hidden = true;
+  if (started) return; started = true;
+  sb.from('dispatchers').select('name, role').eq('user_id', session.user.id).maybeSingle()
+    .then(({ data }) => document.getElementById('who').textContent = '👤 ' + (data?.name || session.user.email));
+  applyLang(); load();
+  setInterval(load, 60000);  // минут сайын жаңарту
+});
+</script>
+</body>
+</html>
