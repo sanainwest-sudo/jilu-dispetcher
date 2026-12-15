@@ -438,6 +438,13 @@ document.getElementById('resetBtn').onclick = loadDemo;
 // ---------- Инциденттер: біріктіру ----------
 const URG = ['средний', 'высокий', 'критичный'];
 const WINDOW_MS = 48 * 3600e3;
+// Шағым уақыты (мс): ts болмаса — бүгінгі күн + «СС:ММ» (демо деректер)
+function cTs(c) {
+  if (c.ts) return c.ts;
+  const m = /^(\d{1,2}):(\d{2})/.exec(c.time || '');
+  if (!m) return 0;
+  const d = new Date(); d.setHours(+m[1], +m[2], 0, 0); return d.getTime();
+}
 const lowConf = c => c.p && typeof c.p.confidence === 'number' && c.p.confidence < 0.7;
 function incidents() {
   const map = new Map();
@@ -464,7 +471,9 @@ function incidents() {
       // Мәні: ең шұғыл шағымның ЖИ қысқаша сипаттамасы
       gist: [...ps].sort((a, b) => URG.indexOf(b.urgency) - URG.indexOf(a.urgency))[0]?.summary || '' };
   });
-  return list.sort((a, b) => isConfirmed(a.key) - isConfirmed(b.key) || URG.indexOf(b.urgency) - URG.indexOf(a.urgency) || b.items.length - a.items.length);
+  // Хронология: соңғы шағым уақыты бойынша, жаңасы жоғарыда; расталғандар төменде
+  const lastTs = inc => Math.max(0, ...inc.items.map(cTs));
+  return list.sort((a, b) => isConfirmed(a.key) - isConfirmed(b.key) || lastTs(b) - lastTs(a) || URG.indexOf(b.urgency) - URG.indexOf(a.urgency));
 }
 
 function renderStats(incs) {
