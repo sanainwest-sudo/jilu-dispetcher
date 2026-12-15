@@ -8,20 +8,15 @@
 <script src="config.js"></script>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f2f2f7">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
-  /* iOS жүйелік түстері: ашық және қараңғы режим */
-  :root { color-scheme: light dark;
+  /* iOS жүйелік түстері — тек ашық режим (Роман: қараңғы емес) */
+  :root { color-scheme: light;
     --bg: #f2f2f7; --card: #fff; --text: #000; --muted: rgba(60,60,67,.6); --line: rgba(60,60,67,.18);
     --fill: rgba(118,118,128,.12); --accent: #007aff; --tint: rgba(0,122,255,.1); --ok: #34c759; --okText: #248a3d;
     --warn: #ff9500; --err: #ff3b30; --bar: rgba(249,249,249,.78); }
-  @media (prefers-color-scheme: dark) { :root {
-    --bg: #000; --card: #1c1c1e; --text: #fff; --muted: rgba(235,235,245,.6); --line: rgba(84,84,88,.6);
-    --fill: rgba(118,118,128,.24); --accent: #0a84ff; --tint: rgba(10,132,255,.18); --ok: #30d158; --okText: #30d158;
-    --err: #ff453a; --bar: rgba(22,22,24,.72); } }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   [hidden] { display: none !important; }
   body { margin: 0; background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased;
