@@ -42,6 +42,44 @@ async function linkKsk(chat: number, phone: string, pend: { ksk: string; role: s
   return send(chat, `${fill(KSK_T.ok.kk, 'kk')}\n\n${fill(KSK_T.ok.ru, 'ru')}`, MENU);
 }
 
+// ---------- Тұрғынның пікірі: «Орындалды» соң — «Мәселе шешілді ме?» ----------
+const FB_T = {
+  ask: { kk: '🔧 {addr} мекенжайында жұмыс орындалды. Мәселе шешілді ме?', ru: '🔧 По адресу {addr} работы выполнены. Проблема решена?' },
+  yes: '👍 Иә, шешілді / Да, решена', no: '👎 Жоқ, шешілмеді / Нет, не решена',
+  thanks: { kk: 'Рақмет! Пікіріңіз диспетчерге жетті.', ru: 'Спасибо! Ваш отзыв передан диспетчеру.' },
+  why: { kk: 'Өкінішті. Не дұрыс емес — бір сөйлеммен жазыңыз (міндетті емес).', ru: 'Жаль. Напишите одной фразой, что не так (необязательно).' },
+  saved: { kk: 'Жазып алдық, диспетчер қайта қарайды.', ru: 'Записали, диспетчер вернётся к заявке.' },
+};
+// Инцидентке шағымданған тұрғындарға сұрақ: Telegram-дағыларға — бот, сайттағыларға — сайт келесі ашылғанда көрсетеді
+async function askResidents(key: string, title: string, doneId: number) {
+  const { data: list } = await db.from('complaints').select('num, chat_id, channel').eq('p->>key', key);
+  const seen = new Set<number>();
+  for (const c of list ?? []) {
+    if (c.chat_id && seen.has(c.chat_id)) continue;  // бір адамға бір сұрақ
+    const { data: fb } = await db.from('feedback').insert({ num: c.num, key, done_id: doneId, chat_id: c.chat_id, channel: c.chat_id ? 'Telegram' : 'Сайт' })
+      .select().single();
+    if (!fb || !c.chat_id) continue;
+    seen.add(c.chat_id);
+    const addr = title.replace(/^[^\p{L}\p{N}]+/u, '');
+    await tg('sendMessage', { chat_id: c.chat_id, text: `${FB_T.ask.kk.replace('{addr}', addr)}\n\n${FB_T.ask.ru.replace('{addr}', addr)}`,
+      reply_markup: { inline_keyboard: [[{ text: FB_T.yes, callback_data: `f:${fb.id}:y` }], [{ text: FB_T.no, callback_data: `f:${fb.id}:n` }]] } });
+  }
+}
+// deno-lint-ignore no-explicit-any
+async function onFeedback(q: any) {
+  const [, id, v] = String(q.data ?? '').split(':');
+  const chat = q.message?.chat?.id;
+  const answer = (text: string) => tg('answerCallbackQuery', { callback_query_id: q.id, text });
+  const { data: fb } = await db.from('feedback').update({ ok: v === 'y', answered_at: new Date().toISOString() })
+    .eq('id', Number(id)).eq('chat_id', chat).select().maybeSingle();
+  if (!fb) return answer('?');
+  await tg('editMessageReplyMarkup', { chat_id: chat, message_id: q.message.message_id, reply_markup: { inline_keyboard: [] } });
+  if (v === 'y') { await send(chat, both(FB_T.thanks), MENU); return answer('👍'); }
+  await db.from('residents').update({ pending: { fb: fb.id } }).eq('chat_id', chat);  // келесі мәтін — себебі
+  await send(chat, both(FB_T.why), MENU);
+  return answer('👎');
+}
+
 // «Қабылдадым / Орындалды» — тапсырма алушы ғана баса алады
 // deno-lint-ignore no-explicit-any
 async function onCallback(q: any) {
@@ -56,8 +94,9 @@ async function onCallback(q: any) {
   const { data: dup } = await db.from('incident_actions').select('id').eq('key', s.key).eq('action', act).eq('ksk_id', s.ksk_id).gt('id', s.id).limit(1);
   if (!dup?.length) {
     const who = [q.from?.first_name, q.from?.last_name].filter(Boolean).join(' ');
-    await db.from('incident_actions').insert({ key: s.key, title: s.title, action: act, ksk_id: s.ksk_id, role: s.role,
-      by_name: `${k.name}${who ? ' · ' + who : ''}`.slice(0, 120) });
+    const { data: row } = await db.from('incident_actions').insert({ key: s.key, title: s.title, action: act, ksk_id: s.ksk_id, role: s.role,
+      by_name: `${k.name}${who ? ' · ' + who : ''}`.slice(0, 120) }).select().single();
+    if (act === 'done' && row) await askResidents(s.key, s.title, row.id);
   }
   // Қабылдағаннан кейін тек «Орындалды» қалады, орындалғанда батырмалар жоғалады
   await tg('editMessageReplyMarkup', { chat_id: chat, message_id: q.message.message_id,
@@ -131,10 +170,15 @@ async function handle(msg: Msg) {
     return send(chat, T.need_phone, PHONE_KB);
   }
   if (text === T.m_new || cmd === '/new') {
-    await db.from('residents').update({ await_id: null }).eq('chat_id', chat);  // жаңа шағым — алдыңғы сұраққа жауап емес
+    await db.from('residents').update({ await_id: null, pending: null }).eq('chat_id', chat);  // жаңа шағым — алдыңғы сұраққа / пікірге жауап емес
     return send(chat, T.new, MENU);
   }
   if (text === T.m_my || cmd === '/my') return send(chat, await myList(chat), MENU);
+  if (r.pending?.fb && text && !text.startsWith('/')) {  // «Жоқ, шешілмеді» соңғы себебі
+    await db.from('feedback').update({ comment: text.slice(0, 500) }).eq('id', r.pending.fb).eq('chat_id', chat);
+    await db.from('residents').update({ pending: null }).eq('chat_id', chat);
+    return send(chat, both(FB_T.saved), MENU);
+  }
 
   const last = await lastComplaint(chat);
   if (msg.location) {
@@ -194,7 +238,7 @@ Deno.serve(async (req) => {
   try {
     const upd = await req.json();
     if (upd.message) await handle(upd.message);
-    else if (upd.callback_query) await onCallback(upd.callback_query);
+    else if (upd.callback_query) await (String(upd.callback_query.data ?? '').startsWith('f:') ? onFeedback : onCallback)(upd.callback_query);
   } catch (e) {
     console.error('tg handle', e);
   }

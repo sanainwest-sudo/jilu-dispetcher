@@ -93,6 +93,27 @@ Deno.serve(async (req) => {
     return json({ num: c.num, id: c.code, need_clarify: p.need_clarify, question: p.question ?? '',
       addr: `${p.street ?? ''} ${p.house ?? ''}`.trim(), problem: p.problem, lang: p.lang });
   }
+  // Сайттағы тұрғын: орындалған шағымдарына пікір сұрағы (тек өз нөмірі + браузердегі шағым нөмірлері)
+  if (d.action === 'myfeedback' || d.action === 'feedback') {
+    const phone = String(d.phone ?? '');
+    if (!/^\+77\d{9}$/.test(phone)) return json({ error: 'phone' }, 400);
+    if (d.action === 'myfeedback') {
+      const nums = (Array.isArray(d.nums) ? d.nums : []).map(Number).filter(Number.isFinite).slice(0, 30);
+      if (!nums.length) return json({ items: [] });
+      const { data } = await db.from('feedback').select('id, num, ok, complaints!inner(code, phone, p)')
+        .in('num', nums).is('ok', null).is('chat_id', null).eq('complaints.phone', phone);
+      // deno-lint-ignore no-explicit-any
+      return json({ items: (data ?? []).map((f: any) => ({ id: f.id, code: f.complaints.code,
+        addr: `${f.complaints.p?.street ?? ''} ${f.complaints.p?.house ?? ''}`.trim() })) });
+    }
+    const { data: f } = await db.from('feedback').select('id, complaints!inner(phone)').eq('id', Number(d.id)).is('chat_id', null)
+      .eq('complaints.phone', phone).maybeSingle();
+    if (!f) return json({ error: 'not found' }, 404);
+    await db.from('feedback').update({ ok: !!d.ok, comment: String(d.comment ?? '').trim().slice(0, 500) || null, answered_at: new Date().toISOString() })
+      .eq('id', f.id);
+    return json({ ok: true });
+  }
+
   // deno-lint-ignore no-explicit-any
   let me: any = null;
   if (d.action === 'analyze' || d.action === 'notify' || d.action === 'dispatch') {

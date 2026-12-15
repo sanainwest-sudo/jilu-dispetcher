@@ -97,6 +97,9 @@
   </div>
 </header>
 <main>
+  <!-- Орындалған шағымдарға пікір -->
+  <div id="fbBox"></div>
+
   <!-- 1. Нөмірді растау (спамнан қорғау) -->
   <div class="card" id="vCard">
     <h2><span class="step">1</span><span data-t="vTitle"></span></h2>
@@ -163,6 +166,7 @@ const T = {
     geo: '📍 Орынды қосу', photo: '📷 Фото', send: 'Жіберу', geoOk: 'Орын қосылды', geoNo: 'Орынды алу мүмкін болмады — мекенжайды мәтінмен жазыңыз',
     sending: 'Жіберілуде…', accepted: 'Қабылданды ✅ №{id}: {addr}. Диспетчер көрсетілген нөмір арқылы хабарласады.',
     answer: 'Жауабыңыз', reply: 'Жауап беру', noBot: 'Бот қазір қосылмаған — кейінірек көріңіз.',
+    fbAsk: '№{id} шағым — {addr}: жұмыс орындалды. Мәселе шешілді ме?', fbYes: '👍 Иә, шешілді', fbNo: '👎 Жоқ, шешілмеді', fbWhy: 'Не дұрыс емес? (міндетті емес)', fbSend: 'Жіберу', fbThanks: 'Рақмет! Пікіріңіз диспетчерге жетті.',
     instTitle: 'Телефонға орнату', instHint: 'Келесі жолы бір басумен ашу үшін басты экранға қосыңыз.', install: 'Орнату',
   },
   ru: {
@@ -173,6 +177,7 @@ const T = {
     geo: '📍 Добавить место', photo: '📷 Фото', send: 'Отправить', geoOk: 'Место добавлено', geoNo: 'Не удалось получить место — напишите адрес текстом',
     sending: 'Отправляем…', accepted: 'Принято ✅ №{id}: {addr}. Диспетчер свяжется с вами по указанному номеру.',
     answer: 'Ваш ответ', reply: 'Ответить', noBot: 'Бот сейчас не подключён — попробуйте позже.',
+    fbAsk: 'Жалоба №{id} — {addr}: работы выполнены. Проблема решена?', fbYes: '👍 Да, решена', fbNo: '👎 Нет, не решена', fbWhy: 'Что не так? (необязательно)', fbSend: 'Отправить', fbThanks: 'Спасибо! Ваш отзыв передан диспетчеру.',
     instTitle: 'Установить на телефон', instHint: 'Добавьте на главный экран, чтобы открывать в одно касание.', install: 'Установить',
   },
 };
@@ -213,7 +218,7 @@ const phoneIn = document.getElementById('phoneIn');
 function savePhone() {
   const p = normPhone(phoneIn.value);
   document.getElementById('vErr').hidden = !!p;
-  if (p) { localStorage.setItem('cmp-phone', p); verified(p); }
+  if (p) { localStorage.setItem('cmp-phone', p); verified(p); loadFeedback(); }
 }
 document.getElementById('vBtn').onclick = savePhone;
 phoneIn.addEventListener('keydown', e => { if (e.key === 'Enter') savePhone(); });
@@ -235,8 +240,32 @@ function verified(phone) {
 }
 function initVerify() {
   const p = normPhone(localStorage.getItem('cmp-phone') || '');
-  if (p) verified(p);
+  if (p) { verified(p); loadFeedback(); }
 }
+
+// ---------- Пікір: шағым орындалғанда «Мәселе шешілді ме?» (шағым нөмірлері браузерде сақталады) ----------
+const myNums = () => { try { return JSON.parse(localStorage.getItem('cmp-nums')) || []; } catch { return []; } };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) loadFeedback(); });
+function rememberNum(n) { if (n) localStorage.setItem('cmp-nums', JSON.stringify([...new Set([...myNums(), n])].slice(-20))); }
+async function loadFeedback() {
+  if (!state.phone || !myNums().length) return;
+  const r = await api('myfeedback', { phone: state.phone, nums: myNums() }).catch(() => null);
+  const box = document.getElementById('fbBox');
+  box.innerHTML = (r?.items || []).map(f => `<div class="card fb" data-fb="${f.id}">
+    <p style="margin:0 0 10px;font-weight:600">${esc(t('fbAsk').replace('{id}', f.code).replace('{addr}', f.addr))}</p>
+    <div class="row"><button class="btn" type="button" data-v="1">${esc(t('fbYes'))}</button><button class="btn light" type="button" data-v="0">${esc(t('fbNo'))}</button></div>
+    <div class="why" hidden><textarea style="min-height:60px;margin-top:10px" placeholder="${esc(t('fbWhy'))}"></textarea>
+    <button class="btn" type="button" data-v="0s" style="margin-top:8px">${esc(t('fbSend'))}</button></div></div>`).join('');
+}
+document.getElementById('fbBox').onclick = async e => {
+  const b = e.target.closest('[data-v]'), card = e.target.closest('[data-fb]');
+  if (!b || !card) return;
+  if (b.dataset.v === '0') { card.querySelector('.why').hidden = false; card.querySelector('textarea').focus(); return; }
+  b.disabled = true;
+  await api('feedback', { phone: state.phone, id: card.dataset.fb, ok: b.dataset.v === '1', comment: card.querySelector('textarea').value })
+    .then(() => card.innerHTML = `<p class="ok" style="margin:0">${esc(t('fbThanks'))}</p>`)
+    .catch(err => { b.disabled = false; alert(err.message); });
+};
 
 // ---------- 2. Шағым: орын, фото, жіберу ----------
 const geoInfo = document.getElementById('geoInfo');
@@ -288,6 +317,7 @@ async function submit(body) {
       };
     } else {
       state.waitId = null;
+      rememberNum(r.num);
       result.innerHTML = `<div class="msg good">${esc(t('accepted').replace('{id}', r.id).replace('{addr}', r.addr))}</div>`;
       document.getElementById('text').value = '';
       Object.assign(state, { lat: null, lon: null, photo: null });
