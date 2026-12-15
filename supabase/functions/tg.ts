@@ -1,5 +1,5 @@
 // Telegram вебхугы: тұрғынның хабары → нөмірді растау → шағым → ЖИ → жауап
-import { analyzeComplaint, db, getBotName, MENU, overLimit, PHONE_KB, PROBLEM_KK, savePhoto, send, T, tg, tgToken, webhookSecret } from './core.ts';
+import { analyzeComplaint, both, db, getBotName, MENU, overLimit, PHONE_KB, PROBLEM_KK, savePhoto, send, T, tg, tgToken, webhookSecret } from './core.ts';
 
 // deno-lint-ignore no-explicit-any
 type Msg = any;
@@ -52,7 +52,6 @@ async function handle(msg: Msg) {
     await db.from('residents').insert({ chat_id: chat, name });
     r = await resident(chat);
   }
-  const lang = r.lang === 'kk' ? 'kk' : 'ru';
   const text: string = String(msg.text ?? msg.caption ?? '').trim().slice(0, 1000);
   const cmd = text.split('@')[0].toLowerCase();
 
@@ -91,19 +90,19 @@ async function handle(msg: Msg) {
     const loc = { lat: msg.location.latitude, lon: msg.location.longitude };
     if (!last || r.pending_loc) {  // шағымнан бұрын жіберілген орын — келесі шағымға
       await db.from('residents').update({ pending_loc: loc }).eq('chat_id', chat);
-      return send(chat, T.loc_wait[lang]);
+      return send(chat, both(T.loc_wait));
     }
     await db.from('complaints').update(loc).eq('num', last.num);
-    return send(chat, T.loc[lang]);
+    return send(chat, both(T.loc));
   }
   if (msg.photo && !text) {
-    if (!last) return send(chat, T.first[lang]);
+    if (!last) return send(chat, both(T.first));
     const ph = await savePhoto(last.code, (last.photos?.length ?? 0) + 1, await photoBytes(msg));
     if (ph) await db.from('complaints').update({ photos: [...(last.photos ?? []), ph] }).eq('num', last.num);
-    return send(chat, T.photo[lang]);
+    return send(chat, both(T.photo));
   }
   if (!text) return;
-  if (await overLimit(chat)) return send(chat, T.limit[lang]);
+  if (await overLimit(chat)) return send(chat, both(T.limit));
 
   let c;
   if (r.await_id) {  // нақтылау сұрағына жауап — сол шағымға қосамыз
@@ -121,10 +120,9 @@ async function handle(msg: Msg) {
     if (ph) await db.from('complaints').update({ photos: [...(c.photos ?? []), ph] }).eq('num', c.num);
   }
   const p = await analyzeComplaint(c);
-  const l = p.lang === 'kk' ? 'kk' : 'ru';
-  if (p.need_clarify) return send(chat, p.question || T.first[l]);
-  const problem = l === 'kk' ? (PROBLEM_KK[p.problem] ?? p.problem) : p.problem;
-  return send(chat, T.ok[l].replace('{id}', c.code).replace('{addr}', `${p.street} ${p.house}`).replace('{problem}', problem));
+  if (p.need_clarify) return send(chat, p.question || both(T.first));
+  const fill = (s: string, problem: string) => s.replace('{id}', c.code).replace('{addr}', `${p.street} ${p.house}`).replace('{problem}', problem);
+  return send(chat, `${fill(T.ok.kk, PROBLEM_KK[p.problem] ?? p.problem)}\n\n${fill(T.ok.ru, p.problem)}`);
 }
 
 Deno.serve(async (req) => {

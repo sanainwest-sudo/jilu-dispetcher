@@ -1,6 +1,6 @@
 // Тұрғын сайты және диспетчер пульті (analyze, notify — тек кірген диспетчер).
 // Тұрғын сайты: нөмір Telegram арқылы расталады, сосын шағым (фото, орын, нақтылау)
-import { analyze, analyzeComplaint, CORS, db, getBotName, json, overLimit, savePhoto, send, T } from './core.ts';
+import { analyze, analyzeComplaint, both, CORS, db, getBotName, json, overLimit, savePhoto, send, T } from './core.ts';
 
 const MAX_PHOTO = 6_000_000; // base64 жолының ұзындығы
 
@@ -83,8 +83,7 @@ Deno.serve(async (req) => {
     const { data: rows } = await db.from('complaints').update({ status: 'confirmed' }).in('num', nums).select('chat_id');
     const chats = [...new Set((rows ?? []).map(r => r.chat_id).filter(Boolean))];
     for (const chat of chats) {
-      const { data: r } = await db.from('residents').select('lang').eq('chat_id', chat).maybeSingle();
-      await send(chat, T.confirmed[r?.lang === 'kk' ? 'kk' : 'ru'].replace('{addr}', addr));
+      await send(chat, both(T.confirmed).replaceAll('{addr}', addr));
     }
     return json({ sent: chats.length });
   }

@@ -29,11 +29,11 @@ const SYSTEM = `Ты — помощник диспетчера теплосет�
 - problem: одно из PROBLEMS. Шум, бульканье, стук, «холодная сверху» — «воздух/шум». Вода, прорыв, течёт, су ағып — «течь». Холодные батареи, нет тепла, жылу жоқ — «нет отопления».
 - urgency: «критичный» — течь, заливает, прорыв, пар; «высокий» — нет отопления совсем, дети, больные, пожилые; иначе «средний».
 - lang: "ru" или "kk" (латиница по-русски — "ru").
-- need_clarify: true, если нет улицы ИЛИ нет номера дома. Тогда question — вежливый короткий вопрос жителю НА ЕГО ЯЗЫКЕ: что именно не хватает (улица, дом, квартира). Иначе question "".
+- need_clarify: true, если нет улицы ИЛИ нет номера дома. Тогда q_kk — вежливый короткий вопрос жителю по-казахски, q_ru — тот же вопрос по-русски: что именно не хватает (улица, дом, квартира). Оба поля обязательны, даже если жалоба на одном языке. Иначе оба "".
 - summary: суть в 1 строку по-русски (даже если жалоба на казахском).
 - confidence: число 0..1 — насколько ты уверен в адресе и проблеме (опечатки, двусмысленность, два адреса в тексте — ниже 0.7).
 Ничего не выдумывай: нет в тексте — пустая строка.
-Верни JSON: {"items": [{"id": "...", "street": "", "house": "", "entrance": "", "apt": "", "problem": "", "urgency": "", "lang": "", "need_clarify": false, "question": "", "summary": "", "confidence": 0.9}]}`;
+Верни JSON: {"items": [{"id": "...", "street": "", "house": "", "entrance": "", "apt": "", "problem": "", "urgency": "", "lang": "", "need_clarify": false, "q_kk": "", "q_ru": "", "summary": "", "confidence": 0.9}]}`;
 
 // Офлайн режим үшін көше анықтамалығы (жұмыс нұсқасында — мекенжай тізілімі)
 const STREETS: Record<string, string> = {
@@ -50,6 +50,8 @@ function problemByRules(low: string) {
   if (/еле|чуть|слабо|әлсіз|плохо/.test(low)) return 'слабо греет';
   return 'нет отопления';
 }
+
+const ASK = { kk: 'Сәлеметсіз бе! Мекенжайыңызды жазыңызшы: көше, үй, пәтер.', ru: 'Здравствуйте! Уточните, пожалуйста, адрес: улица, дом, квартира.' };
 
 function offline(text: string) {
   const low = text.toLowerCase();
@@ -68,7 +70,7 @@ function offline(text: string) {
     street, house, entrance: '', apt: apt ? (apt[1] || apt[2]) : '', problem,
     urgency: problem === 'течь' ? 'критичный' : problem === 'нет отопления' ? 'высокий' : 'средний',
     lang: kk ? 'kk' : 'ru', need_clarify: need,
-    question: !need ? '' : kk ? 'Сәлеметсіз бе! Мекенжайыңызды жазыңызшы: көше, үй, пәтер.' : 'Здравствуйте! Уточните, пожалуйста, адрес: улица, дом, квартира.',
+    question: !need ? '' : `${ASK.kk}\n\n${ASK.ru}`,
     summary: text.slice(0, 80), offline: true,
   };
 }
@@ -107,6 +109,11 @@ export async function analyze(items: { id: string; text: string }[], ms = 25_000
     }
     if (!PROBLEMS.includes(o.problem)) o.problem = problemByRules(it.text.toLowerCase());
     if (!(streetKey(o.street) && houseKey(o.house))) o.need_clarify = true;
+    // Сұрақ әрқашан екі тілде: қазақша, сосын орысша (ЖИ бір тілін ұмытса — дайын мәтін)
+    if (!o.offline) {
+      const kk = String(o.q_kk ?? '').trim() || ASK.kk, ru = String(o.q_ru ?? '').trim() || ASK.ru;
+      o.question = o.need_clarify ? `${kk}\n\n${ru}` : '';
+    }
     o.key = o.need_clarify ? '' : [streetKey(o.street), houseKey(o.house), o.problem === 'течь' ? 'течь' : 'тепло'].join('|');
     return o;
   });
@@ -164,6 +171,8 @@ export const T = {
   confirmed: { kk: 'Диспетчер {addr} мекенжайындағы мәселені растады ✅ Апаттық қызметке берілді. Шағымыңызға рақмет!',
                ru: 'Диспетчер подтвердил проблему по адресу {addr} ✅ Передано в аварийную службу. Спасибо за обращение!' } as Record<string, string>,
 };
+// Тұрғынға жауап әрқашан екі тілде: алдымен қазақша, сосын орысша
+export const both = (x: Record<string, string>) => `${x.kk}\n\n${x.ru}`;
 export const PROBLEM_KK: Record<string, string> = { 'нет отопления': 'жылу жоқ', 'слабо греет': 'әлсіз жылиды', 'воздух/шум': 'ауа / шу', 'течь': 'су ағу', 'другое': 'басқа' };
 export const MENU = {
   keyboard: [[{ text: T.m_new }, { text: T.loc_btn, request_location: true }], [{ text: T.m_my }, { text: T.m_help }]],
