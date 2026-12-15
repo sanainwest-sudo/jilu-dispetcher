@@ -537,7 +537,7 @@ document.getElementById('viewSeg').onclick = e => {
   S.view = b.dataset.view; save(); renderAll();
 };
 function renderStats(incs) {
-  const n = S.complaints.length, clar = S.complaints.filter(c => c.p && c.p.need_clarify && !c.manualKey).length;
+  const n = incs.reduce((s, i) => s + i.items.length, 0), clar = S.complaints.filter(c => c.p && c.p.need_clarify && !c.manualKey).length;
   const pend = S.complaints.filter(c => !c.p).length;
   document.getElementById('stats').innerHTML = [
     ['', n, t('sComplaints')], ['big', incs.length, t('sIncidents')], ['', clar, t('sClar')],
@@ -1175,8 +1175,9 @@ function start(session) {
   const h = location.hash.slice(1);
   if (['inc', 'clar', 'map', 'all', 'acc', 'ksk'].includes(h)) openTab(h);
   SH.me = { id: session.user.id, name: session.user.email.split('@')[0] };
-  sb.from('dispatchers').select('name').eq('user_id', session.user.id).maybeSingle()
-    .then(({ data }) => { if (data && data.name) SH.me.name = data.name; document.getElementById('meName').textContent = '👤 ' + SH.me.name; });
+  sb.from('dispatchers').select('name, role').eq('user_id', session.user.id).maybeSingle()
+    .then(({ data }) => { if (data && data.role === 'akimat') { location.href = 'akimat.html'; return; }  // әкімдік — тек есепке
+      if (data && data.name) SH.me.name = data.name; document.getElementById('meName').textContent = '👤 ' + SH.me.name; });
   loadShared();
   // Басқа диспетчердің әрекеті бірден келеді
   sb.channel('actions').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'incident_actions' }, ({ new: row }) => {

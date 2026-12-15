@@ -24,8 +24,9 @@ async function dispatcherOf(req: Request) {
   if (!jwt) return null;
   const { data } = await db.auth.getUser(jwt);
   if (!data?.user) return null;
-  const { data: d } = await db.from('dispatchers').select('user_id, name').eq('user_id', data.user.id).maybeSingle();
-  return d ? { id: d.user_id, name: d.name || data.user.email?.split('@')[0] || '' } : null;
+  const { data: d } = await db.from('dispatchers').select('user_id, name, role').eq('user_id', data.user.id).maybeSingle();
+  // Тек диспетчер: әкімдік рөлі (тек оқу) жібере де, растай да алмайды
+  return d && d.role === 'dispatcher' ? { id: d.user_id, name: d.name || data.user.email?.split('@')[0] || '' } : null;
 }
 
 // КСК-ға / сантехникке тапсырма: екі тілде, «Қабылдадым / Орындалды» батырмаларымен
