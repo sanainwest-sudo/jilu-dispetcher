@@ -313,7 +313,7 @@ async function submit(body) {
         <button class="btn" id="ansBtn" type="button" style="margin-top:8px">${esc(t('reply'))}</button>`;
       document.getElementById('ansBtn').onclick = () => {
         const a = document.getElementById('ans').value.trim();
-        if (a) submit({ num: state.waitId, text: a });
+        if (a) submit({ num: state.waitId, text: a, photo: null });   // фото бірінші жіберуде сақталды — қайта жүктемейміз
       };
     } else {
       state.waitId = null;
