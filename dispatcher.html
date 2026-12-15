@@ -1,0 +1,818 @@
+<!doctype html>
+<html lang="kk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Жылу диспетчері — ЖИ</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exifr@7/dist/lite.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<style>
+  :root {
+    --bg: #f3f5f8; --card: #fff; --text: #1b2430; --muted: #667085; --line: #e2e6eb;
+    --accent: #b4231b; --accent-text: #fff; --ok: #15803d; --warn: #b45309; --danger: #dc2626; --blue: #1e40af;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { background: var(--accent); color: var(--accent-text); padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 19px; }
+  header p { margin: 2px 0 0; opacity: .85; font-size: 13px; }
+  .top-links { display: flex; gap: 8px; }
+  .top-links a, .top-links button { color: var(--accent-text); background: none; text-decoration: none; border: 1px solid rgba(255,255,255,.5); border-radius: 8px; padding: 7px 12px; font: inherit; font-size: 14px; cursor: pointer; }
+  nav { display: flex; gap: 4px; padding: 8px 16px 0; overflow-x: auto; max-width: 1180px; margin: 0 auto; }
+  nav button { border: 0; background: none; padding: 10px 14px; border-radius: 8px 8px 0 0; font: inherit; color: var(--muted); cursor: pointer; white-space: nowrap; }
+  nav button.on { background: var(--card); color: var(--text); font-weight: 600; }
+  .badge { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--danger); color: #fff; font-size: 12px; text-align: center; margin-left: 4px; }
+  main { padding: 0 16px 24px; max-width: 1180px; margin: 0 auto; }
+  section { background: var(--card); border-radius: 0 10px 10px 10px; padding: 16px; }
+  .btn { border: 0; border-radius: 8px; padding: 10px 15px; font: inherit; cursor: pointer; background: var(--accent); color: var(--accent-text); }
+  .btn.light { background: var(--bg); color: var(--text); }
+  .btn.ok { background: var(--ok); }
+  .btn.sm { padding: 5px 10px; font-size: 13px; }
+  .btn:disabled { opacity: .5; cursor: wait; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .hint { color: var(--muted); font-size: 13px; }
+  .status { margin-left: auto; }
+  input, select, textarea { padding: 9px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: #fff; color: var(--text); }
+  textarea { width: 100%; resize: vertical; }
+  .stats { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin: 14px 0; }
+  .stat { background: var(--bg); border-radius: 10px; padding: 12px; }
+  .stat b { display: block; font-size: 28px; font-variant-numeric: tabular-nums; }
+  .stat span { color: var(--muted); font-size: 13px; }
+  .stat.big { background: #fff1f0; } .stat.big b { color: var(--accent); }
+  .newbox { background: var(--bg); border-radius: 10px; padding: 12px; margin-bottom: 14px; }
+  .newbox textarea { min-height: 44px; height: 44px; }
+  .samples { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .samples button { border: 1px dashed var(--line); background: #fff; border-radius: 14px; padding: 3px 10px; font: inherit; font-size: 12.5px; cursor: pointer; color: var(--muted); }
+
+  .incidents { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+  .inc { border: 1px solid var(--line); border-left: 5px solid var(--warn); border-radius: 10px; padding: 12px; background: #fff; transition: box-shadow .3s; }
+  .inc.u-критичный { border-left-color: var(--danger); }
+  .inc.u-средний { border-left-color: #94a3b8; }
+  .inc.done { background: #f0fdf4; border-left-color: var(--ok); }
+  .inc.flash { box-shadow: 0 0 0 4px #fbbf24; }
+  .inc h3 { margin: 0; font-size: 17px; }
+  .inc .meta { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+  .tag { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 10px; background: var(--bg); color: var(--muted); white-space: nowrap; }
+  .tag.u-критичный { background: #fee2e2; color: #991b1b; } .tag.u-высокий { background: #ffedd5; color: #9a3412; }
+  .tag.u-средний { background: #e2e8f0; color: #334155; } .tag.cnt { background: #dbeafe; color: var(--blue); font-weight: 600; }
+  .tag.ok { background: #dcfce7; color: #166534; } .tag.man { background: #fef9c3; color: #854d0e; }
+  .where { font-size: 13px; color: var(--muted); }
+  details { margin-top: 8px; }
+  summary { cursor: pointer; font-size: 13.5px; color: var(--blue); }
+  .cmp { border-top: 1px solid var(--line); padding: 7px 0; font-size: 13.5px; }
+  .cmp .txt { white-space: pre-wrap; }
+  .cmp .act { display: flex; gap: 6px; margin-top: 4px; align-items: center; flex-wrap: wrap; }
+  .cmp select { padding: 3px 6px; font-size: 12.5px; }
+  .linkbtn { border: 0; background: none; color: var(--blue); cursor: pointer; font: inherit; font-size: 12.5px; padding: 0; }
+  .inc .foot { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
+
+  .clar { border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+  .clar .q { background: #eff6ff; color: var(--blue); border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
+  .clar .row input { flex: 1; min-width: 200px; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; padding: 7px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; white-space: nowrap; }
+  td.bad { background: #fef2f2; } td.good { background: #f0fdf4; }
+  .drop { border: 2px dashed var(--line); border-radius: 10px; padding: 12px; text-align: center; color: var(--muted); cursor: pointer; margin-top: 12px; font-size: 13.5px; }
+  .drop.over { border-color: var(--accent); color: var(--accent); }
+  .empty { color: var(--muted); padding: 24px; text-align: center; }
+  .note { font-size: 12.5px; color: var(--warn); }
+
+  /* Орыннан фото және карта */
+  .thumbs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .thumbs img { width: 74px; height: 56px; object-fit: cover; border-radius: 6px; cursor: zoom-in; border: 1px solid var(--line); }
+  .alert { background: #fff7ed; border: 1px solid #fdba74; color: #9a3412; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
+  .tag.mag { background: #ffedd5; color: #9a3412; font-weight: 600; }
+  .modal { position: fixed; inset: 0; background: rgba(15,23,42,.55); display: flex; align-items: flex-start; justify-content: center; padding: 20px 10px; overflow-y: auto; z-index: 2000; }
+  .modal .box { background: #fff; border-radius: 12px; padding: 16px; width: min(720px, 100%); }
+  .modal h3 { margin: 0 0 10px; }
+  .modal .grid2 { display: grid; gap: 10px; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 600px) { .modal .grid2 { grid-template-columns: 1fr; } }
+  .modal label { display: block; font-size: 13px; color: var(--muted); margin: 8px 0 4px; }
+  .modal select, .modal input[type=text] { width: 100%; }
+  #pMap { height: 240px; border-radius: 8px; margin-top: 6px; }
+  #pCanvas { max-width: 100%; border-radius: 8px; margin-top: 10px; display: block; }
+  #bigMap { height: 62vh; min-height: 380px; border-radius: 10px; }
+  .geo { font-size: 13.5px; margin-top: 6px; }
+  .geo.ok { color: var(--ok); } .geo.no { color: var(--warn); }
+</style>
+</head>
+<body>
+<div id="login" style="position:fixed;inset:0;z-index:9999;background:#f3f5f8;display:flex;align-items:center;justify-content:center">
+  <form id="loginForm" style="background:#fff;padding:28px;border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.08);width:min(340px,92vw);display:grid;gap:10px">
+    <h2 style="margin:0 0 6px">🔥 Диспетчер пульті</h2>
+    <input id="lEmail" type="email" placeholder="Email" autocomplete="username" required style="padding:10px;border:1px solid #ccd;border-radius:8px">
+    <input id="lPass" type="password" placeholder="Құпия сөз / Пароль" autocomplete="current-password" required style="padding:10px;border:1px solid #ccd;border-radius:8px">
+    <button type="submit" style="padding:11px;border:0;border-radius:8px;background:#b4231b;color:#fff;font-weight:600">Кіру / Войти</button>
+    <p id="lErr" style="color:#b4231b;margin:0;font-size:14px"></p>
+  </form>
+</div>
+<header>
+  <div>
+    <h1 data-t="title"></h1>
+    <p data-t="subtitle"></p>
+  </div>
+  <div class="top-links">
+    <span id="botState" style="font-size:13px;opacity:.9"></span>
+    <a href="./" target="_blank" data-t="openForm"></a>
+    <button id="outBtn" type="button" title="Шығу / Выйти">⎋</button>
+    <button id="langBtn" type="button"></button>
+  </div>
+</header>
+<nav>
+  <button data-tab="inc" class="on"><span data-t="tabInc"></span></button>
+  <button data-tab="clar"><span data-t="tabClar"></span><span class="badge" id="clarBadge" hidden></span></button>
+  <button data-tab="map" data-t="tabMap"></button>
+  <button data-tab="all" data-t="tabAll"></button>
+  <button data-tab="acc" data-t="tabAcc"></button>
+</nav>
+<main>
+  <!-- 1. Инциденттер -->
+  <section id="tab-inc">
+    <div class="row">
+      <button class="btn" id="runBtn" data-t="run"></button>
+      <button class="btn light" id="resetBtn" data-t="reset"></button>
+      <span class="hint status" id="status"></span>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div id="magAlert"></div>
+    <div class="newbox">
+      <b data-t="newTitle"></b>
+      <div class="row" style="margin-top:6px">
+        <textarea id="newText" style="flex:1"></textarea>
+        <button class="btn" id="addBtn" data-t="add"></button>
+      </div>
+      <div class="samples" id="samples"></div>
+    </div>
+    <div class="incidents" id="incidents"></div>
+  </section>
+
+  <!-- 2. Нақтылау -->
+  <section id="tab-clar" hidden>
+    <p class="hint" data-t="clarHint"></p>
+    <div id="clarList"></div>
+  </section>
+
+  <!-- Карта: орыннан фотолар -->
+  <section id="tab-map" hidden>
+    <p class="hint" data-t="mapHint"></p>
+    <div id="bigMap"></div>
+  </section>
+
+  <!-- 3. Барлық шағымдар -->
+  <section id="tab-all" hidden>
+    <div class="table-wrap"><table id="allTable"></table></div>
+    <div class="drop" id="drop" data-t="drop"></div>
+    <input type="file" id="file" accept=".csv,.xlsx,.xls" hidden>
+  </section>
+
+  <!-- 4. Дәлдік -->
+  <section id="tab-acc" hidden>
+    <div class="stats" id="accStats"></div>
+    <div class="table-wrap"><table id="accTable"></table></div>
+    <p class="note" data-t="demoNote"></p>
+  </section>
+</main>
+
+<!-- Орыннан фото терезесі (наряд-допуск сияқты: уақыт + координат штампы) -->
+<div class="modal" id="pModal" hidden>
+  <div class="box">
+    <h3 id="pTitle"></h3>
+    <div class="grid2">
+      <div>
+        <label data-t="pKind"></label>
+        <select id="pKind"></select>
+        <label data-t="pNote"></label>
+        <input type="text" id="pNote">
+        <div class="row" style="margin-top:10px">
+          <button class="btn" id="pShot" type="button" data-t="pShot"></button>
+          <button class="btn light" id="pGps" type="button" data-t="pGps"></button>
+        </div>
+        <input type="file" id="pFile" accept="image/*" capture="environment" hidden>
+        <div class="geo" id="pGeo"></div>
+      </div>
+      <div>
+        <label data-t="pMapHint"></label>
+        <div id="pMap"></div>
+      </div>
+    </div>
+    <canvas id="pCanvas" hidden></canvas>
+    <div class="row" style="margin-top:12px">
+      <button class="btn ok" id="pSave" type="button" data-t="pSave" disabled></button>
+      <button class="btn light" id="pCancel" type="button" data-t="pCancel"></button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---------- Тілдер ----------
+const T = {
+  kk: {
+    title: 'Жылу диспетчері — ЖИ', subtitle: 'Шағымдар → мекенжай мен мәселе → бір үйдің шағымдары бір инцидентке. Қазақша және орысша.',
+    tabInc: 'Инциденттер', tabClar: 'Нақтылау', tabAll: 'Барлық шағымдар', tabAcc: 'Дәлдік',
+    run: 'ЖИ талдауы', reset: 'Демо шағымдарды қайта жүктеу', newTitle: 'Жаңа шағым (WhatsApp, қоңырау, Telegram — мәтінді қойыңыз)', add: 'Қосу',
+    wait: 'ЖИ талдап жатыр…', offline: 'ИИ қолжетімсіз — офлайн ережелер (әлсіздеу)', done: 'Талдау дайын',
+    sComplaints: 'шағым', sIncidents: 'инцидент (мәселе)', sClar: 'нақтылау керек', sConfirmed: 'диспетчер растады', sPending: 'талданбаған',
+    complaints: 'шағым', apts: 'Пәтер', entr: 'Подъезд', first: 'Алғашқы', last: 'соңғы', showTexts: 'Шағым мәтіндері',
+    confirm: 'Растау', confirmed: 'Расталды', unconfirm: 'Болдырмау', detach: 'Бөліп алу', moveTo: 'Басқа инцидентке…', newInc: '— жаңа бөлек инцидент —',
+    manual: 'диспетчер түзетті', empty: 'Шағымдар жүктелді. «ЖИ талдауы» батырмасын басыңыз.',
+    clarHint: 'Мекенжай толық емес шағымдар. ЖИ тұрғынның тілінде сұрақ дайындады — жіберіп, жауапты осында енгізіңіз: шағым өз үйіне өзі қосылады.',
+    question: 'Тұрғынға сұрақ', copy: 'Көшіру', copied: 'Көшірілді', answer: 'Тұрғынның жауабы', demoAnswer: 'Демо жауап', recheck: 'Қайта талдау', noClar: 'Нақтылайтын шағым жоқ.',
+    joined: 'Қосылды:', toClar: 'Мекенжай жоқ — «Нақтылау» бөліміне түсті',
+    cId: '№', cTime: 'Уақыт', cChan: 'Арна', cText: 'Мәтін', cStreet: 'Көше', cHouse: 'Үй', cApt: 'Пәтер', cProb: 'Мәселе', cUrg: 'Шұғылдық', cInc: 'Инцидент', cTruth: 'Дұрыс жауап', cOk: 'Дұрыс па',
+    drop: 'Өз шағымдарыңыз: CSV/Excel файлын осында тастаңыз (бағандар: id, текст; қаласаңыз — время, канал, true_group)',
+    aGroups: 'топ дәл сәйкес', aCompl: 'шағым дұрыс топта', aClar: 'нақтылауда күтеді', aFix: 'диспетчер түзетуі',
+    noTruth: 'Файлда true_group бағаны жоқ — дәлдікті санауға дұрыс жауап керек.',
+    demoNote: 'Шағымдар — демо (ойдан құрастырылған, мекенжайлар Атыраудың көшелері, бірақ оқиғалар жоқ). Дұрыс топтар true_group бағанында алдын ала белгіленген.',
+    yes: 'иә', no: 'жоқ', unclear: 'нақтылауда',
+    tabMap: 'Карта', photo: '📷 Орыннан фото', pTitle: 'Орыннан фото', pKind: 'Не түсірілді', pNote: 'Түсініктеме (не көрдіңіз)',
+    pShot: '📷 Түсіру / таңдау', pGps: '📍 Менің орным', pMapHint: 'Координат — GPS, фото EXIF немесе картаны басыңыз', pSave: 'Сақтау', pCancel: 'Жабу',
+    gWait: 'Координат анықталуда…', gNone: 'Координат табылмады — картаны басып, нүктені қойыңыз', gFrom: { gps: 'GPS', exif: 'фото EXIF', map: 'картадан' },
+    kinds: { 'дом': 'Үй (подвал, стояк, батарея)', 'тп': 'Жылу пункті (ЖП/ИТП)', 'магистраль': 'Магистраль / жылу трассасы', 'колодец': 'Жылу камерасы (құдық)' },
+    magTitle: '⚠ Магистраль күдігі', magNear: 'бір-біріне жақын үйлерде жылу жоқ', magPhoto: 'магистральдан фото бар', magCheck: 'Жеке үйлерге бригада жібермей тұрып, магистраль мен жылу пунктін тексеріңіз.',
+    magTag: 'магистраль?', mapHint: 'Орыннан түсірілген фотолар. Түсі — не түсірілгені. Бір-біріне 1 км ішіндегі жылусыз үйлер мен магистраль фотосы — ортақ себептің белгісі.',
+    full: 'Жад толды — ескі фотоларды өшіріңіз', delPhoto: 'Фотоны өшіру',
+    botOn: '🤖 Telegram-бот қосулы', botOff: 'Telegram-бот өшірулі', newTg: 'Жаңа шағым:', notified: 'Telegram: {n} тұрғынға хабар жіберілді', askedBot: 'бот тұрғыннан сұрады',
+    openForm: 'Тұрғын беті (сайт)',
+    p: { 'нет отопления': 'Жылу жоқ', 'слабо греет': 'Әлсіз жылиды', 'воздух/шум': 'Ауа / шу', 'течь': 'Су ағу', 'другое': 'Басқа' },
+    u: { 'критичный': 'Өте шұғыл', 'высокий': 'Шұғыл', 'средний': 'Орташа' },
+  },
+  ru: {
+    title: 'AI-диспетчер по отоплению', subtitle: 'Жалобы → адрес и проблема → жалобы одного дома в один инцидент. Казахский и русский.',
+    tabInc: 'Инциденты', tabClar: 'Уточнить', tabAll: 'Все жалобы', tabAcc: 'Точность',
+    run: 'Разбор ИИ', reset: 'Загрузить демо-жалобы заново', newTitle: 'Новая жалоба (WhatsApp, звонок, Telegram — вставьте текст)', add: 'Добавить',
+    wait: 'ИИ разбирает…', offline: 'ИИ недоступен — офлайн-правила (слабее)', done: 'Разбор готов',
+    sComplaints: 'жалоб', sIncidents: 'инцидентов (проблем)', sClar: 'нужно уточнить', sConfirmed: 'подтвердил диспетчер', sPending: 'не разобрано',
+    complaints: 'жалоб', apts: 'Кв.', entr: 'Подъезд', first: 'Первая', last: 'последняя', showTexts: 'Тексты жалоб',
+    confirm: 'Подтвердить', confirmed: 'Подтверждено', unconfirm: 'Отменить', detach: 'Убрать из группы', moveTo: 'Перенести в…', newInc: '— новый отдельный инцидент —',
+    manual: 'исправил диспетчер', empty: 'Жалобы загружены. Нажмите «Разбор ИИ».',
+    clarHint: 'Жалобы с неполным адресом. ИИ подготовил вопрос на языке жителя — отправьте и впишите ответ: жалоба сама встанет в свой дом.',
+    question: 'Вопрос жителю', copy: 'Копировать', copied: 'Скопировано', answer: 'Ответ жителя', demoAnswer: 'Демо-ответ', recheck: 'Разобрать заново', noClar: 'Нечего уточнять.',
+    joined: 'Добавлено в:', toClar: 'Нет адреса — ушло в «Уточнить»',
+    cId: '№', cTime: 'Время', cChan: 'Канал', cText: 'Текст', cStreet: 'Улица', cHouse: 'Дом', cApt: 'Кв.', cProb: 'Проблема', cUrg: 'Срочность', cInc: 'Инцидент', cTruth: 'Правильный ответ', cOk: 'Верно',
+    drop: 'Свои жалобы: перетащите CSV/Excel сюда (колонки: id, текст; по желанию — время, канал, true_group)',
+    aGroups: 'групп совпали точно', aCompl: 'жалоб в правильной группе', aClar: 'ждут уточнения', aFix: 'правок диспетчера',
+    noTruth: 'В файле нет колонки true_group — для точности нужен правильный ответ.',
+    demoNote: 'Жалобы — демо (составлены вручную; улицы Атырау настоящие, события — нет). Правильные группы заранее размечены в колонке true_group.',
+    yes: 'да', no: 'нет', unclear: 'на уточнении',
+    tabMap: 'Карта', photo: '📷 Фото с места', pTitle: 'Фото с места', pKind: 'Что снято', pNote: 'Комментарий (что видно)',
+    pShot: '📷 Снять / выбрать', pGps: '📍 Моё место', pMapHint: 'Координаты — GPS, EXIF фото или нажмите на карту', pSave: 'Сохранить', pCancel: 'Закрыть',
+    gWait: 'Определяю координаты…', gNone: 'Координаты не найдены — нажмите на карту и поставьте точку', gFrom: { gps: 'GPS', exif: 'EXIF фото', map: 'с карты' },
+    kinds: { 'дом': 'Дом (подвал, стояк, батарея)', 'тп': 'Тепловой пункт (ЦТП/ИТП)', 'магистраль': 'Магистраль / теплотрасса', 'колодец': 'Тепловая камера (колодец)' },
+    magTitle: '⚠ Подозрение на магистраль', magNear: 'нет отопления в соседних домах', magPhoto: 'есть фото с магистрали', magCheck: 'Прежде чем слать бригады по домам — проверьте магистраль и тепловой пункт.',
+    magTag: 'магистраль?', mapHint: 'Фото, снятые на месте. Цвет — что снято. Дома без тепла в пределах 1 км друг от друга и фото с магистрали — признак общей причины.',
+    full: 'Память заполнена — удалите старые фото', delPhoto: 'Удалить фото',
+    botOn: '🤖 Telegram-бот подключён', botOff: 'Telegram-бот выключен', newTg: 'Новая жалоба:', notified: 'Telegram: сообщение отправлено {n} жителям', askedBot: 'бот спросил жителя',
+    openForm: 'Страница жителя (сайт)',
+    p: { 'нет отопления': 'Нет отопления', 'слабо греет': 'Слабо греет', 'воздух/шум': 'Воздух / шум', 'течь': 'Течь', 'другое': 'Другое' },
+    u: { 'критичный': 'Критично', 'высокий': 'Срочно', 'средний': 'Обычно' },
+  },
+};
+let lang = localStorage.getItem('heat-lang') || 'kk';
+const t = k => T[lang][k] ?? k;
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-t]').forEach(el => el.textContent = t(el.dataset.t));
+  document.getElementById('langBtn').textContent = lang === 'kk' ? 'RU' : 'ҚАЗ';
+  renderAll();
+}
+document.getElementById('langBtn').onclick = () => { lang = lang === 'kk' ? 'ru' : 'kk'; localStorage.setItem('heat-lang', lang); applyLang(); };
+
+// ---------- Қойындылар ----------
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => openTab(b.dataset.tab));
+function openTab(name) {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x.dataset.tab === name));
+  document.querySelectorAll('main > section').forEach(s => s.hidden = s.id !== 'tab-' + name);
+  history.replaceState(null, '', '#' + name);
+  if (name === 'map') renderMap();
+}
+
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// ---------- Supabase: кіру, функциялар, шағымдар ----------
+const CFG = window.JILU_CONFIG;
+const sb = supabase.createClient(CFG.url, CFG.key);
+let token = '';
+async function api(action, body) {
+  const r = await fetch(`${CFG.url}/functions/v1/web`, { method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: CFG.key, Authorization: `Bearer ${token}` }, body: JSON.stringify({ action, ...body }) });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.status);
+  return j;
+}
+
+// ---------- Күй (браузерде сақталады) ----------
+// complaints: [{id, time, channel, text, truth, demoAnswer, answer, p: {...ЖИ нәтижесі}, manualKey}]
+const SKEY = 'heat-state-v1';
+let S = { complaints: [], confirmed: {}, fixes: 0, offline: false };
+function save() {
+  try { localStorage.setItem(SKEY, JSON.stringify(S)); }
+  catch { alert(t('full')); }
+}
+const fullText = c => c.answer ? `${c.text}\nОтвет жителя: ${c.answer}` : c.text;
+const keyOf = c => c.manualKey ?? (c.p ? c.p.key : null);
+
+// Файлдан/CSV-дан жолдарды оқу
+function rowsToComplaints(rows) {
+  const pick = (r, names) => { for (const n of names) for (const k of Object.keys(r)) if (k.trim().toLowerCase() === n) return String(r[k] ?? '').trim(); return ''; };
+  return rows.map((r, i) => ({
+    id: pick(r, ['id', '№']) || `Ж-${String(i + 1).padStart(2, '0')}`,
+    time: pick(r, ['время', 'уақыт', 'time']), channel: pick(r, ['канал', 'арна', 'channel']),
+    text: pick(r, ['текст', 'мәтін', 'text', 'жалоба', 'шағым']),
+    truth: pick(r, ['true_group']), demoAnswer: pick(r, ['ответ_жителя_демо']),
+  })).filter(c => c.text);
+}
+async function loadDemo() {
+  const buf = await (await fetch('data/heating.csv')).arrayBuffer();
+  const wb = XLSX.read(buf, { type: 'array', codepage: 65001 });
+  S = { complaints: rowsToComplaints(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' })), confirmed: {}, fixes: 0, offline: false, tgRev: 0 };
+  save(); renderAll(); openTab('inc');
+}
+
+// ---------- ЖИ талдауы ----------
+const status = document.getElementById('status'), runBtn = document.getElementById('runBtn');
+async function analyze(list) {
+  if (!list.length) return;
+  runBtn.disabled = true; status.textContent = t('wait');
+  try {
+    const r = await api('analyze', { items: list.map(c => ({ id: c.id, text: fullText(c) })) });
+    const by = Object.fromEntries(r.items.map(o => [o.id, o]));
+    list.forEach(c => { if (by[c.id]) { c.p = by[c.id]; delete c.manualKey; } });
+    S.offline = r.offline;
+    status.textContent = r.offline ? t('offline') : t('done');
+  } catch (e) {
+    status.textContent = 'Қате: ' + e.message;
+  } finally { runBtn.disabled = false; }
+  save(); renderAll();
+}
+runBtn.onclick = () => analyze(S.complaints);
+document.getElementById('resetBtn').onclick = loadDemo;
+
+// ---------- Инциденттер: біріктіру ----------
+const URG = ['средний', 'высокий', 'критичный'];
+function incidents() {
+  const map = new Map();
+  for (const c of S.complaints) {
+    const k = keyOf(c);
+    if (!k) continue;
+    if (!map.has(k)) map.set(k, { key: k, items: [] });
+    map.get(k).items.push(c);
+  }
+  const list = [...map.values()].map(inc => {
+    const ps = inc.items.map(c => c.p || {});
+    const named = ps.find(p => p.street && p.house) || {};
+    const counts = {};
+    ps.forEach(p => counts[p.problem] = (counts[p.problem] || 0) + 1);
+    const problem = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] || 'другое';
+    let u = Math.max(...ps.map(p => URG.indexOf(p.urgency)), 0);
+    if (inc.items.length >= 3) u = Math.max(u, 1); // бір үйден 3+ шағым — кемінде шұғыл
+    const uniq = a => [...new Set(a.filter(Boolean))];
+    const times = inc.items.map(c => c.time).filter(Boolean).sort();
+    return { ...inc, title: named.street ? `${named.street} ${named.house}` : inc.key, problem, urgency: URG[u],
+      apts: uniq(ps.map(p => p.apt)), entr: uniq(ps.map(p => p.entrance)), first: times[0], last: times[times.length - 1],
+      manual: inc.items.some(c => c.manualKey != null) };
+  });
+  return list.sort((a, b) => !!S.confirmed[a.key] - !!S.confirmed[b.key] || URG.indexOf(b.urgency) - URG.indexOf(a.urgency) || b.items.length - a.items.length);
+}
+
+function renderStats(incs) {
+  const n = S.complaints.length, clar = S.complaints.filter(c => c.p && c.p.need_clarify && !c.manualKey).length;
+  const pend = S.complaints.filter(c => !c.p).length;
+  document.getElementById('stats').innerHTML = [
+    ['', n, t('sComplaints')], ['big', incs.length, t('sIncidents')], ['', clar, t('sClar')],
+    ['', Object.keys(S.confirmed).filter(k => incs.some(i => i.key === k)).length, t('sConfirmed')],
+  ].concat(pend ? [['', pend, t('sPending')]] : [])
+    .map(([cls, v, l]) => `<div class="stat ${cls}"><b>${v}</b><span>${esc(l)}</span></div>`).join('');
+  const b = document.getElementById('clarBadge');
+  b.hidden = !clar; b.textContent = clar;
+}
+
+function renderIncidents() {
+  const incs = incidents();
+  renderStats(incs);
+  const box = document.getElementById('incidents');
+  if (!S.complaints.some(c => c.p)) { box.innerHTML = `<div class="empty">${esc(t('empty'))}</div>`; return; }
+  const opts = incs.map(i => `<option value="${esc(i.key)}">${esc(i.title)} — ${esc(T[lang].p[i.problem])}</option>`).join('');
+  box.innerHTML = incs.map(inc => {
+    const done = !!S.confirmed[inc.key];
+    return `<div class="inc u-${inc.urgency} ${done ? 'done' : ''}" data-key="${esc(inc.key)}">
+      <h3>${esc(inc.title)}</h3>
+      <div class="meta">
+        <span class="tag cnt">${inc.items.length} ${esc(t('complaints'))}</span>
+        <span class="tag">${esc(T[lang].p[inc.problem] || inc.problem)}</span>
+        <span class="tag u-${inc.urgency}">${esc(T[lang].u[inc.urgency])}</span>
+        ${magKeys().has(inc.key) ? `<span class="tag mag">${esc(t('magTag'))}</span>` : ''}
+        ${inc.manual ? `<span class="tag man">${esc(t('manual'))}</span>` : ''}
+        ${done ? `<span class="tag ok">✓ ${esc(t('confirmed'))}</span>` : ''}
+      </div>
+      <div class="where">
+        ${inc.entr.length ? `${esc(t('entr'))}: ${esc(inc.entr.join(', '))} · ` : ''}${inc.apts.length ? `${esc(t('apts'))}: ${esc(inc.apts.join(', '))} · ` : ''}
+        ${inc.first ? `${esc(t('first'))} ${esc(inc.first)}${inc.last !== inc.first ? `, ${esc(t('last'))} ${esc(inc.last)}` : ''}` : ''}
+      </div>
+      <details ${inc.items.length <= 2 ? 'open' : ''}><summary>${esc(t('showTexts'))}</summary>
+        ${inc.items.map(c => `<div class="cmp">
+          <div class="txt"><b>${esc(c.id)}</b> <span class="hint">${esc(c.time)} ${esc(c.channel)}${c.phone ? ' · 📱 ' + esc(c.phone) : ''}</span> ${esc(fullText(c))}</div>
+          <div class="act">
+            <button class="linkbtn" data-detach="${esc(c.id)}">${esc(t('detach'))}</button>
+            <select data-move="${esc(c.id)}"><option value="">${esc(t('moveTo'))}</option>${opts}</select>
+          </div></div>`).join('')}
+      </details>
+      ${photosOf(inc.key).some(ph => ph.img) ? `<div class="thumbs">${photosOf(inc.key).filter(ph => ph.img).map(ph => `<img src="${ph.img}" data-photo="${esc(ph.id)}" title="${esc(T[lang].kinds[ph.kind])}">`).join('')}</div>` : ''}
+      <div class="foot">
+        <button class="btn light sm" data-photo-add="${esc(inc.key)}">${esc(t('photo'))}</button>
+        ${done ? `<button class="btn light sm" data-unconfirm="${esc(inc.key)}">${esc(t('unconfirm'))}</button>`
+               : `<button class="btn ok sm" data-confirm="${esc(inc.key)}">${esc(t('confirm'))}</button>`}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// Диспетчер әрекеттері
+document.getElementById('incidents').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.photoAdd) return openPhoto(b.dataset.photoAdd);
+  if (b.dataset.confirm) {
+    const key = b.dataset.confirm, inc = incidents().find(i => i.key === key);
+    S.confirmed[key] = true;
+    const nums = inc.items.filter(c => c.remote && c.num).map(c => c.num);
+    if (nums.length) api('notify', { nums, addr: inc.title })
+      .then(r => status.textContent = t('notified').replace('{n}', r.sent)).catch(e => status.textContent = e.message);
+  }
+  else if (b.dataset.unconfirm) delete S.confirmed[b.dataset.unconfirm];
+  else if (b.dataset.detach) {
+    const c = S.complaints.find(x => x.id === b.dataset.detach);
+    c.manualKey = 'solo|' + c.id; S.fixes++;
+  } else return;
+  save(); renderAll();
+});
+document.getElementById('incidents').addEventListener('click', e => {
+  const img = e.target.closest('img[data-photo]');
+  if (img) window.open().document.write(`<img src="${img.src}" style="max-width:100%">`);
+});
+document.getElementById('incidents').addEventListener('change', e => {
+  const s = e.target.closest('select[data-move]');
+  if (!s || !s.value) return;
+  const c = S.complaints.find(x => x.id === s.dataset.move);
+  c.manualKey = s.value; S.fixes++;
+  save(); renderAll(); flash(s.value);
+});
+function flash(key) {
+  const el = [...document.querySelectorAll('.inc')].find(x => x.dataset.key === key);
+  if (!el) return;
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 2500);
+}
+
+// ---------- Жаңа шағым ----------
+const SAMPLES = [
+  'Азаттык 48, кв 90 — у нас тоже нет отопления',
+  'Сәтбаев 15А, 61 пәтер, батарея суық',
+  'Абая 12 кв 15, трубы гудят и батарея холодная',
+  'Исатая 25, кв 7 — батареи холодные с утра',
+  'Тағы да жылу жоқ!',
+];
+document.getElementById('samples').innerHTML = SAMPLES.map(s => `<button type="button">${esc(s)}</button>`).join('');
+document.getElementById('samples').onclick = e => { if (e.target.tagName === 'BUTTON') document.getElementById('newText').value = e.target.textContent; };
+document.getElementById('addBtn').onclick = async () => {
+  const ta = document.getElementById('newText'), text = ta.value.trim();
+  if (!text) return;
+  const nums = S.complaints.map(c => parseInt(String(c.id).replace(/\D/g, '')) || 0);
+  const c = { id: `Ж-${String(Math.max(0, ...nums) + 1).padStart(2, '0')}`, time: new Date().toTimeString().slice(0, 5), channel: 'WhatsApp', text };
+  S.complaints.push(c); ta.value = '';
+  await analyze([c]);
+  if (c.p && !c.p.need_clarify) { flash(c.p.key); status.textContent = `${t('joined')} ${c.p.street} ${c.p.house}`; }
+  else if (c.p) status.textContent = t('toClar');
+};
+
+// ---------- Нақтылау ----------
+function renderClar() {
+  const list = S.complaints.filter(c => c.p && c.p.need_clarify && !c.manualKey);
+  const box = document.getElementById('clarList');
+  if (!list.length) { box.innerHTML = `<div class="empty">${esc(t('noClar'))}</div>`; return; }
+  box.innerHTML = list.map(c => `<div class="clar">
+    <b>${esc(c.id)}</b> <span class="hint">${esc(c.time)} ${esc(c.channel)}</span>
+    <span class="tag">${esc(T[lang].p[c.p.problem] || '')}</span>
+    <div>${esc(fullText(c))}</div>
+    ${c.remote ? `<span class="tag ok">${esc(t('askedBot'))}</span>` : ''}
+    <div class="q"><b>${esc(t('question'))}:</b> ${esc(c.p.question)} <button class="linkbtn" data-copy="${esc(c.id)}">${esc(t('copy'))}</button></div>
+    <div class="row">
+      <input data-ans="${esc(c.id)}" placeholder="${esc(t('answer'))}">
+      ${c.demoAnswer ? `<button class="btn light sm" data-demo="${esc(c.id)}">${esc(t('demoAnswer'))}</button>` : ''}
+      <button class="btn sm" data-recheck="${esc(c.id)}">${esc(t('recheck'))}</button>
+    </div></div>`).join('');
+}
+document.getElementById('clarList').addEventListener('click', async e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const id = b.dataset.copy || b.dataset.demo || b.dataset.recheck;
+  const c = S.complaints.find(x => x.id === id);
+  const inp = document.querySelector(`input[data-ans="${CSS.escape(id)}"]`);
+  if (b.dataset.copy) { navigator.clipboard?.writeText(c.p.question); b.textContent = t('copied'); }
+  if (b.dataset.demo) inp.value = c.demoAnswer;
+  if (b.dataset.recheck && inp.value.trim()) {
+    c.answer = inp.value.trim(); b.disabled = true;
+    await analyze([c]);
+    if (c.p && !c.p.need_clarify) { openTab('inc'); flash(c.p.key); status.textContent = `${t('joined')} ${c.p.street} ${c.p.house}`; }
+  }
+});
+
+// ---------- Барлық шағымдар ----------
+function incTitle(c) {
+  const k = keyOf(c);
+  if (!k) return c.p ? t('unclear') : '';
+  const inc = incidents().find(i => i.key === k);
+  return inc ? inc.title + (k.endsWith('течь') ? ' · ' + T[lang].p['течь'] : '') : k;
+}
+function renderAllTable() {
+  const h = ['cId', 'cTime', 'cChan', 'cText', 'cStreet', 'cHouse', 'cApt', 'cProb', 'cUrg', 'cInc'].map(k => `<th>${esc(t(k))}</th>`).join('');
+  document.getElementById('allTable').innerHTML = `<tr>${h}</tr>` + S.complaints.map(c => {
+    const p = c.p || {};
+    return `<tr><td>${esc(c.id)}</td><td>${esc(c.time)}</td><td>${esc(c.channel)}</td><td>${esc(fullText(c))}</td>
+      <td>${esc(p.street)}</td><td>${esc(p.house)}</td><td>${esc(p.apt)}</td><td>${esc(T[lang].p[p.problem] || '')}</td>
+      <td>${p.urgency ? `<span class="tag u-${p.urgency}">${esc(T[lang].u[p.urgency])}</span>` : ''}</td><td>${esc(incTitle(c))}</td></tr>`;
+  }).join('');
+}
+const drop = document.getElementById('drop'), fileIn = document.getElementById('file');
+drop.onclick = () => fileIn.click();
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); };
+fileIn.onchange = () => fileIn.files[0] && loadFile(fileIn.files[0]);
+async function loadFile(f) {
+  const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', codepage: 65001 });
+  S = { complaints: rowsToComplaints(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' })), confirmed: {}, fixes: 0, offline: false };
+  save(); renderAll(); openTab('inc');
+}
+
+// ---------- Дәлдік: true_group-пен салыстыру ----------
+function renderAcc() {
+  const box = document.getElementById('accStats'), tbl = document.getElementById('accTable');
+  const withTruth = S.complaints.filter(c => c.truth);
+  if (!withTruth.length || !S.complaints.some(c => c.p)) { box.innerHTML = `<div class="empty">${esc(withTruth.length ? t('empty') : t('noTruth'))}</div>`; tbl.innerHTML = ''; return; }
+  const truthOf = c => (c.truth || '').replace(/^\?/, '');
+  // Әр инцидентке — ондағы көпшілік дұрыс топ
+  const incs = incidents(), major = {};
+  for (const inc of incs) {
+    const cnt = {};
+    inc.items.forEach(c => c.truth && (cnt[truthOf(c)] = (cnt[truthOf(c)] || 0) + 1));
+    major[inc.key] = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]?.[0];
+  }
+  // Дұрыс топ бөлініп кетсе — тек ең үлкен бөлігі дұрыс саналады
+  const bestKey = {};
+  for (const inc of incs) {
+    const g = major[inc.key], n = inc.items.filter(c => truthOf(c) === g).length;
+    if (g && (!bestKey[g] || n > bestKey[g].n)) bestKey[g] = { key: inc.key, n };
+  }
+  const ok = c => { const k = keyOf(c); return !!k && major[k] === truthOf(c) && bestKey[truthOf(c)]?.key === k; };
+  const pending = withTruth.filter(c => !keyOf(c));
+  const truthGroups = {};
+  withTruth.filter(keyOf).forEach(c => (truthGroups[truthOf(c)] ??= new Set()).add(c.id));
+  const same = (a, b) => a.size === b.size && [...a].every(x => b.has(x));
+  const exact = Object.values(truthGroups).filter(g => incs.some(i => same(g, new Set(i.items.filter(c => c.truth).map(c => c.id))))).length;
+  const good = withTruth.filter(ok).length;
+  box.innerHTML = [
+    ['big', `${exact} / ${Object.keys(truthGroups).length}`, t('aGroups')],
+    ['', `${good} / ${withTruth.length}`, t('aCompl')],
+    ['', pending.length, t('aClar')], ['', S.fixes, t('aFix')],
+  ].map(([cls, v, l]) => `<div class="stat ${cls}"><b>${v}</b><span>${esc(l)}</span></div>`).join('');
+  const h = ['cId', 'cText', 'cInc', 'cTruth', 'cOk'].map(k => `<th>${esc(t(k))}</th>`).join('');
+  tbl.innerHTML = `<tr>${h}</tr>` + withTruth.map(c => {
+    const st = !keyOf(c) ? 'unclear' : ok(c) ? 'yes' : 'no';
+    return `<tr><td>${esc(c.id)}</td><td>${esc(fullText(c))}</td><td>${esc(incTitle(c))}</td><td>${esc(truthOf(c))}</td>
+      <td class="${st === 'yes' ? 'good' : st === 'no' ? 'bad' : ''}">${esc(t(st))}</td></tr>`;
+  }).join('');
+}
+
+// ---------- Орыннан фото: координат + уақыт штампы ----------
+const photosOf = key => (S.photos || []).filter(p => p.key === key);
+const P = { key: '', lat: null, lon: null, acc: null, src: '', img: null, map: null, marker: null };
+const pGeo = document.getElementById('pGeo'), pCanvas = document.getElementById('pCanvas');
+const ATYRAU = [47.1067, 51.9035];
+function openPhoto(key) {
+  const inc = incidents().find(i => i.key === key);
+  Object.assign(P, { key, lat: null, lon: null, acc: null, src: '', img: null, title: inc ? inc.title : key });
+  document.getElementById('pTitle').textContent = `${t('pTitle')} — ${P.title}`;
+  document.getElementById('pKind').innerHTML = Object.entries(T[lang].kinds).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
+  document.getElementById('pNote').value = '';
+  pGeo.textContent = ''; pGeo.className = 'geo'; pCanvas.hidden = true;
+  document.getElementById('pSave').disabled = true;
+  document.getElementById('pModal').hidden = false;
+  if (!P.map && window.L) {
+    P.map = L.map('pMap').setView(ATYRAU, 12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(P.map);
+    P.map.on('click', e => setPoint(e.latlng.lat, e.latlng.lng, null, 'map'));
+  }
+  if (P.map) { setTimeout(() => P.map.invalidateSize(), 50); if (P.marker) { P.marker.remove(); P.marker = null; } P.map.setView(ATYRAU, 12); }
+}
+function setPoint(lat, lon, acc, src) {
+  Object.assign(P, { lat, lon, acc, src });
+  pGeo.className = 'geo ok';
+  pGeo.textContent = `📍 ${lat.toFixed(5)}, ${lon.toFixed(5)}${acc ? ` ±${Math.round(acc)} м` : ''} (${T[lang].gFrom[src]})`;
+  if (P.map && window.L) {
+    if (P.marker) P.marker.setLatLng([lat, lon]); else P.marker = L.marker([lat, lon]).addTo(P.map);
+    P.map.setView([lat, lon], 16);
+  }
+  drawStamp();
+}
+function gpsNow() {
+  return new Promise(res => {
+    if (!navigator.geolocation) return res(null);
+    navigator.geolocation.getCurrentPosition(p => res(p.coords), () => res(null), { enableHighAccuracy: true, timeout: 8000 });
+  });
+}
+async function locate(file) {
+  pGeo.className = 'geo'; pGeo.textContent = t('gWait');
+  // 1) фотоның өз EXIF координаты  2) құрылғы GPS-і  3) картадан қолмен
+  try {
+    const g = file && window.exifr ? await exifr.gps(file) : null;
+    if (g && isFinite(g.latitude)) return setPoint(g.latitude, g.longitude, null, 'exif');
+  } catch {}
+  const c = await gpsNow();
+  if (c) return setPoint(c.latitude, c.longitude, c.accuracy, 'gps');
+  if (P.lat == null) { pGeo.className = 'geo no'; pGeo.textContent = t('gNone'); }
+}
+document.getElementById('pShot').onclick = () => document.getElementById('pFile').click();
+document.getElementById('pGps').onclick = () => locate(null);
+document.getElementById('pFile').onchange = async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  P.img = await createImageBitmap(f, { imageOrientation: 'from-image' }).catch(() => null);
+  P.time = new Date();
+  e.target.value = '';
+  drawStamp();
+  await locate(f);
+};
+['pKind', 'pNote'].forEach(id => document.getElementById(id).addEventListener('input', drawStamp));
+function drawStamp() {
+  if (!P.img) return;
+  const W = Math.min(1280, P.img.width), H = Math.round(P.img.height * W / P.img.width);
+  pCanvas.width = W; pCanvas.height = H;
+  const g = pCanvas.getContext('2d');
+  g.drawImage(P.img, 0, 0, W, H);
+  const fs = Math.max(14, Math.round(W / 42)), pad = Math.round(fs * .6);
+  const d = P.time, two = n => String(n).padStart(2, '0');
+  const kindTxt = document.getElementById('pKind').selectedOptions[0]?.textContent || '';
+  const note = document.getElementById('pNote').value.trim();
+  const lines = [
+    `${two(d.getDate())}.${two(d.getMonth() + 1)}.${d.getFullYear()}  ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`,
+    P.lat != null ? `N ${P.lat.toFixed(6)}°  E ${P.lon.toFixed(6)}°${P.acc ? `  ±${Math.round(P.acc)} м` : ''}  (${T[lang].gFrom[P.src]})` : '— координат жоқ / нет координат —',
+    `${P.title} · ${kindTxt}`,
+  ].concat(note ? [note] : []);
+  const boxH = lines.length * fs * 1.3 + pad * 2;
+  g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(0, H - boxH, W, boxH);
+  g.fillStyle = '#fff'; g.font = `600 ${fs}px system-ui, "Segoe UI", sans-serif`; g.textBaseline = 'top';
+  lines.forEach((s, i) => g.fillText(s, pad, H - boxH + pad + i * fs * 1.3, W - pad * 2));
+  pCanvas.hidden = false;
+  document.getElementById('pSave').disabled = P.lat == null;
+}
+document.getElementById('pCancel').onclick = () => document.getElementById('pModal').hidden = true;
+document.getElementById('pSave').onclick = () => {
+  S.photos = S.photos || [];
+  S.photos.push({ id: 'Ф-' + Date.now(), key: P.key, kind: document.getElementById('pKind').value, note: document.getElementById('pNote').value.trim(),
+    lat: P.lat, lon: P.lon, acc: P.acc, src: P.src, time: P.time.toISOString(), img: pCanvas.toDataURL('image/jpeg', 0.72) });
+  save();
+  document.getElementById('pModal').hidden = true;
+  renderAll(); flash(P.key);
+};
+
+// ---------- Магистраль күдігі ----------
+function dist(a, b) { // метр, гаверсинус
+  const R = 6371000, r = x => x * Math.PI / 180;
+  const dLa = r(b.lat - a.lat), dLo = r(b.lon - a.lon);
+  return 2 * R * Math.asin(Math.sqrt(Math.sin(dLa / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLo / 2) ** 2));
+}
+const NEAR_M = 1000;
+function magGroups() {
+  const heat = incidents().filter(i => i.key.endsWith('|тепло') && i.problem === 'нет отопления')
+    .map(i => ({ inc: i, pt: photosOf(i.key).find(p => p.lat != null) })).filter(x => x.pt);
+  const mags = (S.photos || []).filter(p => p.kind === 'магистраль');
+  const groups = [];
+  // магистраль фотосы маңындағы жылусыз үйлер
+  for (const m of mags) {
+    const near = heat.filter(h => dist(m, h.pt) <= NEAR_M * 1.5);
+    groups.push({ why: 'photo', items: near.map(h => h.inc), m });
+  }
+  // бір-біріне жақын жылусыз үйлер (2+)
+  const used = new Set();
+  for (const a of heat) {
+    if (used.has(a.inc.key)) continue;
+    const near = heat.filter(b => !used.has(b.inc.key) && dist(a.pt, b.pt) <= NEAR_M);
+    if (near.length < 2) continue;
+    near.forEach(b => used.add(b.inc.key));
+    // магистраль фотосы бар топ бұл үйлерді қамтыса — қайталамаймыз
+    const covered = groups.some(g => g.why === 'photo' && near.every(b => g.items.includes(b.inc)));
+    if (!covered) groups.push({ why: 'near', items: near.map(b => b.inc) });
+  }
+  return groups;
+}
+const magKeys = () => new Set(magGroups().flatMap(g => g.items.map(i => i.key)));
+function renderMag() {
+  const gs = magGroups();
+  document.getElementById('magAlert').innerHTML = gs.map(g => `<div class="alert"><b>${esc(t('magTitle'))}:</b>
+    ${g.items.length ? esc(g.items.map(i => i.title).join(', ')) + ' — ' : ''}${esc(g.why === 'photo' ? t('magPhoto') : t('magNear'))}${g.why === 'near' ? ` (≤ ${NEAR_M} м)` : ''}.
+    ${esc(t('magCheck'))}</div>`).join('');
+}
+
+// ---------- Үлкен карта ----------
+let bigMap = null, bigLayer = null;
+const KIND_COLOR = { 'дом': '#2563eb', 'тп': '#7c3aed', 'магистраль': '#dc2626', 'колодец': '#d97706' };
+function renderMap() {
+  if (document.getElementById('tab-map').hidden || !window.L) return;
+  if (!bigMap) {
+    bigMap = L.map('bigMap').setView(ATYRAU, 12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(bigMap);
+    bigLayer = L.layerGroup().addTo(bigMap);
+  }
+  setTimeout(() => bigMap.invalidateSize(), 50);
+  bigLayer.clearLayers();
+  const incs = Object.fromEntries(incidents().map(i => [i.key, i]));
+  const pts = [];
+  for (const p of S.photos || []) {
+    const inc = incs[p.key];
+    if (p.lat == null) continue;
+    L.circleMarker([p.lat, p.lon], { radius: 9, color: '#fff', weight: 2, fillColor: KIND_COLOR[p.kind] || '#333', fillOpacity: .95 })
+      .bindPopup(`<b>${esc(inc ? inc.title : p.key)}</b><br>${esc(T[lang].kinds[p.kind])}<br>${esc(new Date(p.time).toLocaleString())}<br>${esc(p.note)}${p.img ? `<br><img src="${p.img}" style="width:220px;border-radius:6px;margin-top:4px">` : ''}`)
+      .addTo(bigLayer);
+    pts.push([p.lat, p.lon]);
+  }
+  for (const g of magGroups()) {
+    const c = g.m ? [g.m.lat, g.m.lon] : null;
+    if (c) L.circle(c, { radius: NEAR_M * 1.5, color: '#dc2626', weight: 1, fillOpacity: .06 }).addTo(bigLayer);
+  }
+  if (pts.length) bigMap.fitBounds(pts, { maxZoom: 15, padding: [30, 30] });
+}
+
+// ---------- Telegram-бот пен сайттан келген шағымдар ----------
+async function pullInbox() {
+  // Соңғы синхрондаудан кейін өзгерген шағымдар (RLS: тек диспетчер көреді)
+  const { data, error } = await sb.from('complaints').select('num, code, channel, phone, text, p, lat, lon, photos, status, created_at, updated_at')
+    .gt('updated_at', S.sync || '1970-01-01').order('updated_at').limit(200);
+  if (error) { document.getElementById('botState').textContent = '⚠ ' + error.message; return; }
+  document.getElementById('botState').textContent = t('botOn');
+  if (!data.length) return;
+  // Фотолар жабық қоймада — уақытша сілтеме (1 сағат)
+  const paths = data.flatMap(it => (it.photos || []).map(ph => ph.path));
+  const urls = {};
+  if (paths.length) {
+    const { data: signed } = await sb.storage.from('photos').createSignedUrls(paths, 3600);
+    (signed || []).forEach(x => { if (x.signedUrl) urls[x.path] = x.signedUrl; });
+  }
+  let last = null;
+  for (const it of data) {
+    S.sync = it.updated_at;
+    if (!it.p) continue;  // ЖИ әлі талдап жатыр — келесі жолы
+    let c = S.complaints.find(x => x.id === it.code);
+    const isNew = !c;
+    if (!c) { c = { id: it.code }; S.complaints.push(c); }
+    const time = new Date(it.created_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    Object.assign(c, { num: it.num, time, channel: it.channel, text: it.text, p: it.p, phone: it.phone, remote: true });
+    delete c.answer; delete c.manualKey;
+    // Тұрғынның фотосы мен орны — карточка мен картаға
+    S.photos = (S.photos || []).filter(ph => !ph.id.startsWith(it.code + '#'));
+    const pics = it.photos && it.photos.length ? it.photos : (it.lat != null ? [{ path: '', time: '' }] : []);
+    pics.forEach((ph, i) => S.photos.push({ id: `${it.code}#${i}`, key: keyOf(c), kind: 'дом', note: `${c.channel}${c.phone ? ' · ' + c.phone : ''}`,
+      lat: it.lat ?? null, lon: it.lon ?? null, src: 'gps', time: ph.time || it.created_at, img: urls[ph.path] || '' }));
+    if (isNew || keyOf(c)) last = c;
+  }
+  save(); renderAll();
+  if (last) {
+    status.textContent = `${t('newTg')} ${last.id} — ${last.p.need_clarify ? t('askedBot') : `${last.p.street} ${last.p.house}`}`;
+    if (keyOf(last)) flash(keyOf(last));
+  }
+}
+
+function renderAll() { renderMag(); renderMap(); renderIncidents(); renderClar(); renderAllTable(); renderAcc(); }
+
+// ---------- Іске қосу: алдымен кіру ----------
+try { S = JSON.parse(localStorage.getItem(SKEY)) || S; } catch {}
+applyLang();
+let started = false;
+function start(session) {
+  token = session.access_token;
+  document.getElementById('login').hidden = true;
+  if (started) return;
+  started = true;
+  if (!S.complaints.length) loadDemo();
+  const h = location.hash.slice(1);
+  if (['inc', 'clar', 'map', 'all', 'acc'].includes(h)) openTab(h);
+  pullInbox();
+  // Жаңа шағым бірден (Realtime), қосымша — әр 20 секунд
+  sb.channel('complaints').on('postgres_changes', { event: '*', schema: 'public', table: 'complaints' }, () => pullInbox()).subscribe();
+  setInterval(pullInbox, 20000);
+}
+sb.auth.onAuthStateChange((_e, session) => { if (session) start(session); else document.getElementById('login').hidden = false; });
+document.getElementById('loginForm').onsubmit = async e => {
+  e.preventDefault();
+  const { error } = await sb.auth.signInWithPassword({ email: lEmail.value.trim(), password: lPass.value });
+  document.getElementById('lErr').textContent = error ? 'Қате / Ошибка: ' + error.message : '';
+};
+document.getElementById('outBtn').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+</script>
+</body>
+</html>
