@@ -89,6 +89,12 @@
   .cmp .act { display: flex; gap: 6px; margin-top: 4px; align-items: center; flex-wrap: wrap; }
   .cmp select { padding: 4px 8px; font-size: 12.5px; border-radius: 8px; }
   .linkbtn { border: 0; background: none; color: var(--accent); cursor: pointer; font-size: 12.5px; padding: 0; }
+  .seg { display: inline-flex; gap: 2px; padding: 2px; background: var(--fill); border-radius: 10px; }
+  .seg button { border: 0; background: none; padding: 7px 16px; border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer; color: var(--text); }
+  .seg button.on { background: var(--card); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .msgbox { margin-top: 12px; padding: 10px 12px; border-radius: 12px; font-size: 14px; }
+  .msgbox.err { background: rgba(255,149,0,.14); color: var(--warnText); }
+  .msgbox a { color: var(--accent); word-break: break-all; }
   .acts { margin: 8px 0 4px; padding: 8px 10px; border-radius: 10px; background: var(--card); font-size: 13px; color: var(--muted); display: grid; gap: 2px; }
   .inc .foot { display: flex; gap: 8px; margin-top: 12px; align-items: center; flex-wrap: wrap; }
 
@@ -214,6 +220,28 @@
   </section>
 </main>
 
+<!-- КСК / сантехникке жіберу терезесі -->
+<div class="modal" id="dModal" hidden>
+  <div class="box" style="width:min(480px,100%)">
+    <h3 id="dTitle"></h3>
+    <label data-t="dKsk"></label>
+    <select id="dKsk" style="width:100%"></select>
+    <p class="hint" id="dAuto"></p>
+    <label data-t="dRole"></label>
+    <div class="seg" id="dRole">
+      <button type="button" data-role="plumber" class="on" data-t="rPlumberB"></button>
+      <button type="button" data-role="chair" data-t="rChairB"></button>
+    </div>
+    <label data-t="dNote"></label>
+    <input type="text" id="dNote" maxlength="300" style="width:100%">
+    <div id="dMsg"></div>
+    <div class="row" style="margin-top:14px">
+      <button class="btn" id="dSend" type="button" data-t="dSend"></button>
+      <button class="btn light" id="dCancel" type="button" data-t="pCancel"></button>
+    </div>
+  </div>
+</div>
+
 <!-- Орыннан фото терезесі (наряд-допуск сияқты: уақыт + координат штампы) -->
 <div class="modal" id="pModal" hidden>
   <div class="box">
@@ -272,7 +300,7 @@ const T = {
     magTitle: '⚠ Магистраль күдігі', magNear: 'бір-біріне жақын үйлерде жылу жоқ', magPhoto: 'магистральдан фото бар', magCheck: 'Жеке үйлерге бригада жібермей тұрып, магистраль мен жылу пунктін тексеріңіз.',
     magTag: 'магистраль?', mapHint: 'Орыннан түсірілген фотолар. Түсі — не түсірілгені. Бір-біріне 1 км ішіндегі жылусыз үйлер мен магистраль фотосы — ортақ себептің белгісі.',
     full: 'Жад толды — ескі фотоларды өшіріңіз', delPhoto: 'Фотоны өшіру',
-    act: { confirm: '✓ расталды', unconfirm: '↩ растау болдырылмады', send: '📤 жіберілді', accept: '✅ қабылдады', done: '🔧 орындалды' }, rChair: 'төраға', rPlumber: 'сантехник',
+    act: { confirm: '✓ расталды', unconfirm: '↩ растау болдырылмады', send: '📤 жіберілді', accept: '✅ қабылдады', done: '🔧 орындалды' }, rChair: 'төраға', rPlumber: 'сантехник', sendBtn: '📤 Жіберу', dWait: 'Жіберілуде…', dKsk: 'КСК (мекенжай бойынша)', dRole: 'Кімге', rPlumberB: '🔧 Сантехник', rChairB: '👔 КСК төрағасы', dNote: 'Ескерту (міндетті емес)', dSend: 'Telegram-ға жіберу', dAutoOk: 'Мекенжай бойынша табылды', dAutoNo: 'Мекенжай бойынша КСК табылмады — тізімнен таңдаңыз', dNotLinked: 'Бұл адам ботқа әлі қосылмаған. Төмендегі сілтемені оған жіберіңіз (WhatsApp, SMS) — ботта нөмірін растаған соң тапсырмалар келеді:',
     botOn: '🤖 Telegram-бот қосулы', botOff: 'Telegram-бот өшірулі', newTg: 'Жаңа шағым:', notified: 'Telegram: {n} тұрғынға хабар жіберілді', askedBot: 'бот тұрғыннан сұрады', lowConf: '⚠ ЖИ сенімсіз — тексеріңіз', gist: 'Мәні',
     openForm: 'Тұрғын беті (сайт)',
     p: { 'нет отопления': 'Жылу жоқ', 'слабо греет': 'Әлсіз жылиды', 'воздух/шум': 'Ауа / шу', 'течь': 'Су ағу', 'другое': 'Басқа' },
@@ -303,7 +331,7 @@ const T = {
     magTitle: '⚠ Подозрение на магистраль', magNear: 'нет отопления в соседних домах', magPhoto: 'есть фото с магистрали', magCheck: 'Прежде чем слать бригады по домам — проверьте магистраль и тепловой пункт.',
     magTag: 'магистраль?', mapHint: 'Фото, снятые на месте. Цвет — что снято. Дома без тепла в пределах 1 км друг от друга и фото с магистрали — признак общей причины.',
     full: 'Память заполнена — удалите старые фото', delPhoto: 'Удалить фото',
-    act: { confirm: '✓ подтверждено', unconfirm: '↩ подтверждение отменено', send: '📤 отправлено', accept: '✅ принял', done: '🔧 выполнено' }, rChair: 'председатель', rPlumber: 'сантехник',
+    act: { confirm: '✓ подтверждено', unconfirm: '↩ подтверждение отменено', send: '📤 отправлено', accept: '✅ принял', done: '🔧 выполнено' }, rChair: 'председатель', rPlumber: 'сантехник', sendBtn: '📤 Отправить', dWait: 'Отправляем…', dKsk: 'КСК (по адресу)', dRole: 'Кому', rPlumberB: '🔧 Сантехник', rChairB: '👔 Председатель КСК', dNote: 'Комментарий (необязательно)', dSend: 'Отправить в Telegram', dAutoOk: 'Найдено по адресу', dAutoNo: 'КСК по адресу не найден — выберите из списка', dNotLinked: 'Этот человек ещё не подключён к боту. Отправьте ему ссылку (WhatsApp, SMS) — после подтверждения номера в боте будут приходить заявки:',
     botOn: '🤖 Telegram-бот подключён', botOff: 'Telegram-бот выключен', newTg: 'Новая жалоба:', notified: 'Telegram: сообщение отправлено {n} жителям', askedBot: 'бот спросил жителя', lowConf: '⚠ ИИ не уверен — проверьте', gist: 'Суть',
     openForm: 'Страница жителя (сайт)',
     p: { 'нет отопления': 'Нет отопления', 'слабо греет': 'Слабо греет', 'воздух/шум': 'Воздух / шум', 'течь': 'Течь', 'другое': 'Другое' },
@@ -338,7 +366,7 @@ async function api(action, body) {
   const r = await fetch(`${CFG.url}/functions/v1/web`, { method: 'POST',
     headers: { 'Content-Type': 'application/json', apikey: CFG.key, Authorization: `Bearer ${token}` }, body: JSON.stringify({ action, ...body }) });
   const j = await r.json();
-  if (!r.ok) throw new Error(j.error || r.status);
+  if (!r.ok) throw Object.assign(new Error(j.error || r.status), { link: j.link });
   return j;
 }
 
@@ -469,6 +497,7 @@ function renderIncidents() {
       ${photosOf(inc.key).some(ph => ph.img) ? `<div class="thumbs">${photosOf(inc.key).filter(ph => ph.img).map(ph => `<img src="${ph.img}" data-photo="${esc(ph.id)}" title="${esc(T[lang].kinds[ph.kind])}">`).join('')}</div>` : ''}
       <div class="foot">
         <button class="btn light sm" data-photo-add="${esc(inc.key)}">${esc(t('photo'))}</button>
+        <button class="btn sm" data-send="${esc(inc.key)}">${esc(t('sendBtn'))}</button>
         ${done ? `<button class="btn light sm" data-unconfirm="${esc(inc.key)}">${esc(t('unconfirm'))}</button>`
                : `<button class="btn ok sm" data-confirm="${esc(inc.key)}">${esc(t('confirm'))}</button>`}
       </div>
@@ -481,6 +510,7 @@ document.getElementById('incidents').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.photoAdd) return openPhoto(b.dataset.photoAdd);
+  if (b.dataset.send) return openSend(b.dataset.send);
   if (b.dataset.confirm) {
     const key = b.dataset.confirm, inc = incidents().find(i => i.key === key);
     addAction(key, 'confirm');
@@ -925,6 +955,50 @@ async function addAction(key, action, extra = {}) {
   renderAll();
   return data;
 }
+
+// ---------- КСК / сантехникке жіберу ----------
+// Мекенжай → КСК: көше кілті + үй нөмірі аралығы (ДЕМО ережелер, ksk.rules)
+function kskFor(key) {
+  const [st, h] = key.split('|'), n = parseInt(h, 10);
+  return SH.ksk.find(k => (k.rules || []).some(r => st && st.startsWith(r.street) && (!n || (n >= r.from && n <= r.to)))) || null;
+}
+const D = { key: '', role: 'plumber' };
+function openSend(key) {
+  const inc = incidents().find(i => i.key === key), auto = kskFor(key);
+  Object.assign(D, { key, role: 'plumber' });
+  document.getElementById('dTitle').textContent = `📤 ${inc ? inc.title : key}`;
+  const dists = [...new Set(SH.ksk.map(k => k.district))];
+  const linked = (k, r) => r === 'chair' ? k.chair_chat : k.plumber_chat;
+  document.getElementById('dKsk').innerHTML = dists.map(d => `<optgroup label="${esc(d)}">${SH.ksk.filter(k => k.district === d)
+    .map(k => `<option value="${esc(k.id)}" ${auto && auto.id === k.id ? 'selected' : ''}>${esc(k.name)}${linked(k, 'plumber') || linked(k, 'chair') ? ' · 🤖' : ''}</option>`).join('')}</optgroup>`).join('');
+  document.getElementById('dAuto').textContent = auto ? `${t('dAutoOk')}: ${auto.name}` : t('dAutoNo');
+  document.querySelectorAll('#dRole button').forEach(b => b.classList.toggle('on', b.dataset.role === 'plumber'));
+  document.getElementById('dNote').value = ''; document.getElementById('dMsg').innerHTML = '';
+  document.getElementById('dModal').hidden = false;
+}
+document.getElementById('dRole').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  D.role = b.dataset.role; document.querySelectorAll('#dRole button').forEach(x => x.classList.toggle('on', x === b));
+};
+document.getElementById('dCancel').onclick = () => document.getElementById('dModal').hidden = true;
+document.getElementById('dSend').onclick = async () => {
+  const btn = document.getElementById('dSend'), msg = document.getElementById('dMsg');
+  const inc = incidents().find(i => i.key === D.key);
+  if (!inc) return;
+  const pt = incPoint(inc);
+  btn.disabled = true; msg.innerHTML = `<p class="hint">${esc(t('dWait'))}</p>`;
+  try {
+    await api('dispatch', { ksk: document.getElementById('dKsk').value, role: D.role, note: document.getElementById('dNote').value,
+      inc: { key: inc.key, title: inc.title, problem: inc.problem, urgency: T.ru.u[inc.urgency] || inc.urgency, count: inc.items.length,
+        apts: inc.apts.join(', '), entr: inc.entr.join(', '), gist: inc.gist, lat: pt ? pt.lat : null, lon: pt ? pt.lon : null } });
+    document.getElementById('dModal').hidden = true;
+    loadShared(); flash(D.key);
+  } catch (e) {
+    msg.innerHTML = e.link
+      ? `<div class="msgbox err">${esc(t('dNotLinked'))}<br><a href="${esc(e.link)}" target="_blank" rel="noopener">${esc(e.link)}</a></div>`
+      : `<div class="msgbox err">${esc(e.message)}</div>`;
+  } finally { btn.disabled = false; }
+};
 
 // ---------- Іске қосу: алдымен кіру ----------
 try { S = JSON.parse(localStorage.getItem(SKEY)) || S; } catch {}

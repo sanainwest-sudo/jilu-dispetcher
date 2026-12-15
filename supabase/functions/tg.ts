@@ -25,10 +25,51 @@ async function myList(chat: number) {
   }).join('\n');
 }
 
+// ---------- КСК төрағасы / сантехник: ботқа қосылу және тапсырма батырмалары ----------
+const KSK_T = {
+  ok: { kk: '✅ Сіз «{name}» {role} ретінде қосылдыңыз. Диспетчер тапсырмалары осында келеді.', ru: '✅ Вы подключены как {role} «{name}». Заявки диспетчера будут приходить сюда.' },
+  bad: { kk: 'Бұл нөмір осы КСК тізімінде жоқ. Диспетчерге хабарласыңыз.', ru: 'Этого номера нет в списке КСК. Свяжитесь с диспетчером.' },
+  role: { chair: { kk: 'төраға', ru: 'председатель' }, plumber: { kk: 'сантехник', ru: 'сантехник' } } as Record<string, Record<string, string>>,
+};
+async function linkKsk(chat: number, phone: string, pend: { ksk: string; role: string }) {
+  const { data: k } = await db.from('ksk').select('*').eq('id', pend.ksk).maybeSingle();
+  if (!k) return;
+  const want = pend.role === 'chair' ? k.chair_phone : k.plumber_phone;
+  const digits = (x: string) => String(x ?? '').replace(/\D/g, '').slice(-10);
+  if (want && digits(want) !== digits(phone)) return send(chat, both(KSK_T.bad), MENU);  // тізімдегі нөмір ғана
+  await db.from('ksk').update(pend.role === 'chair' ? { chair_chat: chat } : { plumber_chat: chat }).eq('id', k.id);
+  const fill = (s: string, l: string) => s.replace('{name}', k.name).replace('{role}', KSK_T.role[pend.role][l]);
+  return send(chat, `${fill(KSK_T.ok.kk, 'kk')}\n\n${fill(KSK_T.ok.ru, 'ru')}`, MENU);
+}
+
+// «Қабылдадым / Орындалды» — тапсырма алушы ғана баса алады
+// deno-lint-ignore no-explicit-any
+async function onCallback(q: any) {
+  const [, id, act] = String(q.data ?? '').split(':');
+  const answer = (text: string) => tg('answerCallbackQuery', { callback_query_id: q.id, text });
+  if (!['accept', 'done'].includes(act)) return answer('?');
+  const { data: s } = await db.from('incident_actions').select('*').eq('id', Number(id)).eq('action', 'send').maybeSingle();
+  if (!s) return answer('Тапсырма табылмады / Заявка не найдена');
+  const { data: k } = await db.from('ksk').select('*').eq('id', s.ksk_id).maybeSingle();
+  const chat = q.message?.chat?.id;
+  if (!k || chat !== (s.role === 'chair' ? k.chair_chat : k.plumber_chat)) return answer('Бұл тапсырма сізге емес / Заявка не вам');
+  const { data: dup } = await db.from('incident_actions').select('id').eq('key', s.key).eq('action', act).eq('ksk_id', s.ksk_id).gt('id', s.id).limit(1);
+  if (!dup?.length) {
+    const who = [q.from?.first_name, q.from?.last_name].filter(Boolean).join(' ');
+    await db.from('incident_actions').insert({ key: s.key, title: s.title, action: act, ksk_id: s.ksk_id, role: s.role,
+      by_name: `${k.name}${who ? ' · ' + who : ''}`.slice(0, 120) });
+  }
+  // Қабылдағаннан кейін тек «Орындалды» қалады, орындалғанда батырмалар жоғалады
+  await tg('editMessageReplyMarkup', { chat_id: chat, message_id: q.message.message_id,
+    reply_markup: { inline_keyboard: act === 'accept' ? [[{ text: '🔧 Орындалды / Выполнено', callback_data: `a:${s.id}:done` }]] : [] } });
+  return answer(act === 'accept' ? '✅ Қабылданды / Принято' : '🔧 Орындалды / Выполнено');
+}
+
 async function verified(chat: number, phone: string) {
   const r = await resident(chat);
   await db.from('residents').update({ phone, verified_at: new Date().toISOString(), pending: null }).eq('chat_id', chat);
   const pend = r?.pending ?? {};
+  if (pend.ksk) return linkKsk(chat, phone, pend);
   if (pend.web) {
     await db.from('web_sessions').update({ chat_id: chat, phone, verified_at: new Date().toISOString() }).eq('code', pend.web);
     return send(chat, T.web_ok, MENU);
@@ -57,6 +98,16 @@ async function handle(msg: Msg) {
 
   if (text.startsWith('/start')) {
     const arg = text.slice(6).trim();
+    if (arg.startsWith('ksk_')) {  // КСК төрағасы / сантехник шақыру сілтемесі
+      const inv = arg.slice(4);
+      const { data: k } = await db.from('ksk').select('id, chair_invite, plumber_invite').or(`chair_invite.eq.${inv.replace(/[^a-z0-9]/g, '')},plumber_invite.eq.${inv.replace(/[^a-z0-9]/g, '')}`).maybeSingle();
+      if (k) {
+        const pend = { ksk: k.id, role: k.chair_invite === inv ? 'chair' : 'plumber' };
+        if (r.phone) return linkKsk(chat, r.phone, pend);
+        await db.from('residents').update({ pending: pend }).eq('chat_id', chat);
+        return send(chat, T.need_phone, PHONE_KB);
+      }
+    }
     if (arg.startsWith('web_')) {
       const code = arg.slice(4);
       const { data: ws } = await db.from('web_sessions').select('code').eq('code', code).maybeSingle();
@@ -131,7 +182,7 @@ Deno.serve(async (req) => {
   // Бір рет: вебхукты және мәзірді тіркеу (кез келген адам шақырса да зиянсыз — бот өзіне қайта тіркеледі)
   if (url.searchParams.get('setup') === '1') {
     const hook = `${Deno.env.get('SUPABASE_URL')}/functions/v1/tg`;
-    const ok = await tg('setWebhook', { url: hook, secret_token: await webhookSecret(), allowed_updates: ['message'], drop_pending_updates: true });
+    const ok = await tg('setWebhook', { url: hook, secret_token: await webhookSecret(), allowed_updates: ['message', 'callback_query'], drop_pending_updates: true });
     await tg('setMyCommands', { commands: [
       { command: 'start', description: 'Бастау / Начать' }, { command: 'new', description: 'Шағым жазу / Новая жалоба' },
       { command: 'my', description: 'Шағымдарым / Мои жалобы' }, { command: 'help', description: 'Көмек / Помощь' }] });
@@ -143,6 +194,7 @@ Deno.serve(async (req) => {
   try {
     const upd = await req.json();
     if (upd.message) await handle(upd.message);
+    else if (upd.callback_query) await onCallback(upd.callback_query);
   } catch (e) {
     console.error('tg handle', e);
   }
