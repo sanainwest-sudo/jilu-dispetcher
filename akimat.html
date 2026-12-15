@@ -41,6 +41,13 @@
   .stat { background: var(--card2); border-radius: 14px; padding: 12px 14px; }
   .stat b { display: block; font-size: 28px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
   .stat span { color: var(--muted); font-size: 13px; }
+  button.stat { border: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; transition: box-shadow .15s, transform .1s; }
+  button.stat:hover { box-shadow: 0 0 0 2px var(--tint); } button.stat:active { transform: scale(.98); }
+  button.stat.on { box-shadow: 0 0 0 2px var(--accent); } button.stat:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .stat small { display: block; color: var(--accent); font-size: 12px; margin-top: 2px; }
+  #drill { margin-top: 14px; } #drill h3 { margin: 0; font-size: 17px; }
+  .chip { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 9px; background: var(--fill); color: var(--muted); white-space: nowrap; }
+  .chip.ok { background: rgba(52,199,89,.16); color: var(--okText); } .chip.bad { background: rgba(255,59,48,.14); color: var(--dangerText); } .chip.w { background: rgba(255,149,0,.16); color: var(--warnText); }
   .stat.bad b { color: var(--dangerText); } .stat.good b { color: var(--okText); }
   .stage { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
   .stage div { background: var(--card2); border-radius: 14px; padding: 12px 14px; }
@@ -94,6 +101,10 @@
     </div>
     <p class="demo" id="demoBar" hidden data-t="demoBar"></p>
     <div class="stats" id="kpi" style="margin-top:14px"></div>
+    <div id="drill" hidden>
+      <div class="row" style="justify-content:space-between"><h3 id="drillTitle"></h3><button class="seg" id="drillClose" style="border:0;padding:7px 14px;cursor:pointer" data-t="close"></button></div>
+      <div class="table-wrap" style="margin-top:8px"><table id="drillTable"></table></div>
+    </div>
   </section>
   <section>
     <h2 data-t="hTimes"></h2>
@@ -122,7 +133,9 @@ const T = {
     chair: 'төраға', plumber: 'сантехник', none: 'Деректер жоқ — кезеңді ұзартыңыз не ДЕМО-тарихты қосыңыз',
     norm: '⚠ «Кешікті» шегі шартты: қабылдау 1 сағаттан, орындау 24 сағаттан кейін. Нормативті әкімдікпен/ТКШ-мен нақтылау керек.',
     hDist: 'Аудандар бойынша', dCnt: 'шағым', dCycle: 'орт. цикл', min: 'мин', h: 'сағ', d: 'күн',
-    loading: 'Жүктелуде…', denied: 'Бұл бетке рұқсат жоқ', upd: 'Жаңартылды' },
+    loading: 'Жүктелуде…', denied: 'Бұл бетке рұқсат жоқ', upd: 'Жаңартылды',
+    open: 'тізімді ашу ›', close: 'Жабу ✕', lAddr: 'Мекенжай', lTime: 'Уақыты', lCh: 'Арна', lNo: '№', lCnt: 'Шағым', lFirst: 'Алғашқы', lState: 'Күйі', lExec: 'Орындаушы', lSent: 'Жіберілді', lAcc: 'Қабылдады', lDone: 'Орындалды', lFb: 'Тұрғын',
+    stNew: 'жіберілмеген', stSent: 'жіберілді', stAcc: 'қабылдады', stDone: 'орындалды', fbOk: '👍 шешілді', fbBad: '👎 қайтарды', fbWait: '⏳ жауап жоқ', demoRow: 'ДЕМО', empty: 'Тізім бос' },
   ru: { title: '📊 Жалобы на отопление — отчёт для акимата', sub: 'Как КСК, ОСИ и сантехники отработали жалобы, сроки реагирования',
     xls: '⬇ Excel', out: 'Выйти', pToday: 'Сегодня', p7: '7 дней', p30: '30 дней', demoChk: 'Добавить ДЕМО-историю',
     demoBar: 'ДЕМО-данные: добавлена условная история за 30 дней. Для реального отчёта снимите галочку.',
@@ -133,7 +146,9 @@ const T = {
     chair: 'председатель', plumber: 'сантехник', none: 'Нет данных — увеличьте период или включите ДЕМО-историю',
     norm: '⚠ Пороги «просрочено» условные: принял позже 1 часа, выполнил позже 24 часов. Норматив уточнить у акимата/ЖКХ.',
     hDist: 'По районам', dCnt: 'жалоб', dCycle: 'ср. цикл', min: 'мин', h: 'ч', d: 'д',
-    loading: 'Загрузка…', denied: 'Нет доступа к этой странице', upd: 'Обновлено' },
+    loading: 'Загрузка…', denied: 'Нет доступа к этой странице', upd: 'Обновлено',
+    open: 'открыть список ›', close: 'Закрыть ✕', lAddr: 'Адрес', lTime: 'Время', lCh: 'Канал', lNo: '№', lCnt: 'Жалоб', lFirst: 'Первая', lState: 'Статус', lExec: 'Исполнитель', lSent: 'Отправлено', lAcc: 'Принял', lDone: 'Выполнено', lFb: 'Житель',
+    stNew: 'не отправлено', stSent: 'отправлено', stAcc: 'принял', stDone: 'выполнено', fbOk: '👍 решено', fbBad: '👎 вернул', fbWait: '⏳ нет ответа', demoRow: 'ДЕМО', empty: 'Список пуст' },
 };
 let lang = localStorage.getItem('akimat-lang') || 'kk';
 const t = k => T[lang][k] ?? k;
@@ -264,7 +279,23 @@ function compute(d) {
   const dist = {};
   for (const c of d.complaints) { const ds = distOf(c.key, d.ksk); (dist[ds] = dist[ds] || { n: 0, cyc: [] }).n++; }
   for (const c of cycles) if (c.t4 != null) { const ds = distOf(c.s.key, d.ksk); (dist[ds] = dist[ds] || { n: 0, cyc: [] }).cyc.push(c.t4); }
-  return { kpi, times, rate, dist };
+  // Плиткаларды ашқанда көрсетілетін тізімдер
+  const incList = [...incKeys].map(key => {
+    const cs = d.complaints.filter(c => c.key === key), last = cycles.filter(c => c.s.key === key).at(-1);
+    return { key, cnt: cs.length, first: Math.min(...cs.map(ts)), cyc: last, demo: cs.some(c => c.num >= 1e9) };
+  }).sort((a, b) => b.first - a.first);
+  const byTime = a => [...a].sort((x, y) => ts(y.s) - ts(x.s));
+  const lists = {
+    complaints: { kind: 'c', rows: [...d.complaints].sort((a, b) => ts(b) - ts(a)) },
+    inc: { kind: 'i', rows: incList },
+    sent: { kind: 'y', rows: byTime(cycles) },
+    done: { kind: 'y', rows: byTime(cycles.filter(c => c.done)) },
+    ok: { kind: 'y', rows: byTime(cycles.filter(c => c.fb.some(f => f.ok))) },
+    bad: { kind: 'y', rows: byTime(cycles.filter(c => c.fb.some(f => !f.ok))) },
+    work: { kind: 'y', rows: byTime(cycles.filter(c => !c.done)) },
+    noOne: { kind: 'i', rows: incList.filter(i => !sentKeys.has(i.key)) },
+  };
+  return { kpi, times, rate, dist, lists };
 }
 
 // ---------- Көрсету ----------
@@ -274,9 +305,10 @@ function render() {
   rows = [];
   const r = compute(d), k = r.kpi;
   document.getElementById('kpi').innerHTML = [
-    ['', k.complaints, 'kComplaints'], ['', k.inc, 'kInc'], ['', k.sent, 'kSent'], ['good', k.done, 'kDone'],
-    ['good', k.ok == null ? '—' : k.ok + '%', 'kOk'], [k.bad ? 'bad' : '', k.bad, 'kBad'], ['', k.work, 'kWork'], [k.noOne ? 'bad' : '', k.noOne, 'kNoOne'],
-  ].map(([c, v, l]) => `<div class="stat ${c}"><b>${v}</b><span>${esc(t(l))}</span></div>`).join('');
+    ['', k.complaints, 'kComplaints', 'complaints'], ['', k.inc, 'kInc', 'inc'], ['', k.sent, 'kSent', 'sent'], ['good', k.done, 'kDone', 'done'],
+    ['good', k.ok == null ? '—' : k.ok + '%', 'kOk', 'ok'], [k.bad ? 'bad' : '', k.bad, 'kBad', 'bad'], ['', k.work, 'kWork', 'work'], [k.noOne ? 'bad' : '', k.noOne, 'kNoOne', 'noOne'],
+  ].map(([c, v, l, id]) => `<button type="button" class="stat ${c} ${drillKey === id ? 'on' : ''}" data-drill="${id}"><b>${v}</b><span>${esc(t(l))}</span><small>${esc(t('open'))}</small></button>`).join('');
+  last = r; renderDrill();
   const names = { t1: 's1', t2: 's2', t3: 's3', t4: 's4' };
   document.getElementById('times').innerHTML = r.times.map(x => `<div><small>${esc(t(names[x.k]))}</small><b>${dur(x.a)}</b><small>медиана ${dur(x.m)} · n=${x.n}</small></div>`).join('');
   const rt = document.getElementById('rate');
@@ -292,6 +324,44 @@ function render() {
   rows = [[t('cName'), t('cDist'), t('cRole'), t('cTasks'), t('cDone'), t('cReact'), t('cWork'), t('cOk'), t('cBad'), t('cLate')],
     ...r.rate.map(x => [x.name, x.dist, t(x.role), x.tasks, x.done, dur(x.react), dur(x.work), x.ok == null ? '' : x.ok + '%', x.bad, x.late])];
 }
+// ---------- Плитканы ашу: сол жазбалардың тізімі ----------
+let last = null, drillKey = '';
+const cap = w => w ? w.charAt(0).toUpperCase() + w.slice(1) : '';
+const addrOf = key => { const [st, h, kind] = String(key).split('|'); return `${cap(st)} ${h || ''}${kind === 'течь' ? ' · течь' : ''}`.trim(); };
+const when = x => x == null ? '—' : new Date(typeof x === 'number' ? x : Date.parse(x)).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const kskName = id => (real.ksk.find(k => k.id === id) || {}).name || id || '—';
+const isDemo = n => n >= 1e9;
+function stateChip(c) {
+  if (!c) return `<span class="chip bad">${esc(t('stNew'))}</span>`;
+  if (c.done) return `<span class="chip ok">${esc(t('stDone'))}</span>`;
+  return c.acc ? `<span class="chip w">${esc(t('stAcc'))}</span>` : `<span class="chip">${esc(t('stSent'))}</span>`;
+}
+const fbChip = c => !c || !c.done ? '' : c.fb.some(f => !f.ok) ? `<span class="chip bad">${esc(t('fbBad'))}</span>` : c.fb.some(f => f.ok) ? `<span class="chip ok">${esc(t('fbOk'))}</span>` : `<span class="chip">${esc(t('fbWait'))}</span>`;
+const demoChip = on => on ? ` <span class="chip w">${esc(t('demoRow'))}</span>` : '';
+function renderDrill() {
+  const box = document.getElementById('drill');
+  if (!drillKey || !last) { box.hidden = true; return; }
+  const L = last.lists[drillKey], names = { complaints: 'kComplaints', inc: 'kInc', sent: 'kSent', done: 'kDone', ok: 'kOk', bad: 'kBad', work: 'kWork', noOne: 'kNoOne' };
+  box.hidden = false;
+  document.getElementById('drillTitle').textContent = `${cap(t(names[drillKey]))} — ${L.rows.length}`;
+  const rows = L.rows.slice(0, 300), tb = document.getElementById('drillTable');
+  if (!rows.length) { tb.innerHTML = `<tr><td class="empty">${esc(t('empty'))}</td></tr>`; return; }
+  if (L.kind === 'c') tb.innerHTML = `<tr><th>${t('lNo')}</th><th>${t('lAddr')}</th><th>${t('cDist')}</th><th>${t('lTime')}</th><th>${t('lCh')}</th></tr>`
+    + rows.map(c => `<tr><td>${isDemo(c.num) ? '—' : (c.channel === 'Telegram' ? 'TG-' : 'WEB-') + String(c.num).padStart(2, '0')}${demoChip(isDemo(c.num))}</td><td><b>${esc(addrOf(c.key))}</b></td><td>${esc(distOf(c.key, real.ksk))}</td><td>${when(c.at)}</td><td>${esc(c.channel)}</td></tr>`).join('');
+  else if (L.kind === 'i') tb.innerHTML = `<tr><th>${t('lAddr')}</th><th>${t('cDist')}</th><th class="num">${t('lCnt')}</th><th>${t('lFirst')}</th><th>${t('lExec')}</th><th>${t('lState')}</th><th>${t('lFb')}</th></tr>`
+    + rows.map(i => `<tr><td><b>${esc(addrOf(i.key))}</b>${demoChip(i.demo)}</td><td>${esc(distOf(i.key, real.ksk))}</td><td class="num">${i.cnt}</td><td>${when(i.first)}</td><td>${i.cyc ? esc(kskName(i.cyc.s.ksk)) : '—'}</td><td>${stateChip(i.cyc)}</td><td>${fbChip(i.cyc)}</td></tr>`).join('');
+  else tb.innerHTML = `<tr><th>${t('lAddr')}</th><th>${t('lExec')}</th><th>${t('cRole')}</th><th>${t('lSent')}</th><th>${t('lAcc')}</th><th>${t('lDone')}</th><th>${t('lState')}</th><th>${t('lFb')}</th></tr>`
+    + rows.map(c => `<tr><td><b>${esc(addrOf(c.s.key))}</b>${demoChip(c.s.id >= 1e9)}</td><td>${esc(kskName(c.s.ksk))}</td><td>${esc(t(c.s.role || 'plumber'))}</td><td>${when(c.s.at)}</td>
+      <td>${c.acc ? `${when(c.acc.at)} <span class="hint">(${dur(c.t2)})</span>` : '—'}</td><td>${c.done ? `${when(c.done.at)} <span class="hint">(${dur(c.t3)})</span>` : '—'}</td><td>${stateChip(c)}</td><td>${fbChip(c)}</td></tr>`).join('');
+}
+document.getElementById('kpi').onclick = e => {
+  const b = e.target.closest('[data-drill]'); if (!b) return;
+  drillKey = drillKey === b.dataset.drill ? '' : b.dataset.drill;
+  document.querySelectorAll('#kpi [data-drill]').forEach(x => x.classList.toggle('on', x.dataset.drill === drillKey));
+  renderDrill();
+  if (drillKey) document.getElementById('drill').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+};
+document.getElementById('drillClose').onclick = () => { drillKey = ''; document.querySelectorAll('#kpi [data-drill]').forEach(x => x.classList.remove('on')); renderDrill(); };
 function applyLang() {
   document.documentElement.lang = lang;
   document.querySelectorAll('[data-t]').forEach(el => el.textContent = t(el.dataset.t));
