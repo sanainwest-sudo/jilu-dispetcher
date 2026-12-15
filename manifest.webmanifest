@@ -1,0 +1,13 @@
+{
+  "name": "Жылу шағымы — Атырау",
+  "short_name": "Жылу шағымы",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f5f8",
+  "theme_color": "#b4231b",
+  "lang": "kk",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
