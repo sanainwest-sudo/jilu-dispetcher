@@ -96,10 +96,12 @@
   .go small { font-weight: 400; opacity: .75; margin-left: .5em; }
   /* Сілтемелер слайды: аты, кімге арналған, толық адрес (PowerPoint-те басылмайды — адрес көрініп тұрсын) */
   .urls { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 1.4); }
-  .url { background: var(--card); border-radius: calc(var(--u) * 1.8); padding: calc(var(--u) * 1.8) calc(var(--u) * 2); display: grid; grid-template-columns: auto 1fr;
+  .url { background: var(--card); border-radius: calc(var(--u) * 1.8); padding: calc(var(--u) * 1.6) calc(var(--u) * 1.6) calc(var(--u) * 1.6) calc(var(--u) * 2); display: grid; grid-template-columns: auto 1fr auto;
     column-gap: calc(var(--u) * 1.4); align-items: center; color: inherit; text-decoration: none; }
   .url .ic { grid-row: span 3; width: calc(var(--u) * 5); height: calc(var(--u) * 5); border-radius: calc(var(--u) * 1.2); background: var(--tint);
     display: grid; place-items: center; font-size: calc(var(--u) * 2.6); }
+  /* QR — карточканың оң жағында, үш жолды алады; телефонмен сканерлеуге жеткілікті үлкен */
+  .url .qr { grid-column: 3; grid-row: 1 / span 3; width: calc(var(--u) * 11); height: calc(var(--u) * 11); image-rendering: pixelated; }
   .url b { font-size: max(14px, calc(var(--u) * 2.1)); font-weight: 600; }
   .url span { font-size: max(12px, calc(var(--u) * 1.5)); color: var(--muted); }
   .url code { font: 600 max(12px, calc(var(--u) * 1.45)) / 1.3 ui-monospace, Consolas, monospace; color: var(--accent); margin-top: calc(var(--u) * .4); }
@@ -208,10 +210,10 @@ const DECK = [
   { tag: 'Әрі қарай', title: 'Енгізу',
     bullets: ['Мекенжайды үйлер тізілімімен тексеру', 'Нақты КСК/ОСИ тізімі және әкімдіктің мерзім нормативі', 'WhatsApp және колл-орталық арнасы', 'Жылу желісінің сызбасы → қай магистраль екенін анықтау'] },
   { tag: 'Сілтемелер', title: 'Жүйенің төрт кіру нүктесі',
-    urls: [['🏠', 'Тұрғын сайты', 'тұрғындардың шағым жазатын сайты', SITE],
-      ['💬', 'Telegram-бот', 'тұрғындардың шағым жазатын боты', '@Jilu_dispetcher_bot', BOT],
-      ['🎧', 'Диспетчер пульті', 'өтінімдерді өңдейтін сайт (логинмен)', SITE + 'dispatcher.html'],
-      ['📊', 'Әкімдік есебі', 'әкімдіктің бақылау сайты (логинмен)', SITE + 'akimat.html']] },
+    urls: [['🏠', 'Тұрғын сайты', 'тұрғындардың шағым жазатын сайты', SITE, '', 'img/qr-site.png'],
+      ['💬', 'Telegram-бот', 'тұрғындардың шағым жазатын боты', '@Jilu_dispetcher_bot', BOT, 'img/qr-bot.png'],
+      ['🎧', 'Диспетчер пульті', 'өтінімдерді өңдейтін сайт (логинмен)', SITE + 'dispatcher.html', '', 'img/qr-pult.png'],
+      ['📊', 'Әкімдік есебі', 'әкімдіктің бақылау сайты (логинмен)', SITE + 'akimat.html', '', 'img/qr-akimat.png']] },
   { cover: 1, tag: 'Рақмет', title: 'Сұрақтарға дайынбыз', links: ALL_LINKS,
     note: '*КСК, ОСИ және аудандар — демо. Шағымдар мен әкімдік есебі — бүгінгі тесттен.' },
 ];
@@ -232,7 +234,7 @@ function textPart(s) {
     ${s.flow ? flowHtml(s.flow) : ''}${s.ex ? exHtml(s.ex) : ''}${s.code ? `<pre>${codeHtml(s.code)}</pre>` : ''}
     ${s.text ? `<p>${esc(s.text)}</p>` : ''}${s.bullets ? list(s.bullets) : ''}
     ${s.two ? `<div class="two">${s.two.map(([h, b]) => `<div><h3>${esc(h)}</h3>${list(b)}</div>`).join('')}</div>` : ''}
-    ${s.urls ? `<div class="urls">${s.urls.map(([ic, h, d, shown, href]) => `<a class="url" href="${esc(href || shown)}" target="_blank" rel="noopener"><span class="ic">${ic}</span><b>${esc(h)}</b><span>${esc(d)}</span><code>${esc(shown.replace('https://', '')).replace(/\/(?=.)/g, '/<wbr>')}</code></a>`).join('')}</div>` : ''}
+    ${s.urls ? `<div class="urls">${s.urls.map(([ic, h, d, shown, href, qr]) => `<a class="url" href="${esc(href || shown)}" target="_blank" rel="noopener"><span class="ic">${ic}</span><b>${esc(h)}</b><span>${esc(d)}</span><code>${esc(shown.replace('https://', '')).replace(/\/(?=.)/g, '/<wbr>')}</code>${qr ? `<img class="qr" src="${esc(qr)}" alt="QR">` : ''}</a>`).join('')}</div>` : ''}
     ${s.links ? linksHtml(s.links) : ''}${s.note ? `<div class="note">${esc(s.note)}</div>` : ''}`;
 }
 $('#brandName').textContent = TEAM;
