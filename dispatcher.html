@@ -238,7 +238,7 @@ const T = {
     magTitle: '⚠ Магистраль күдігі', magNear: 'бір-біріне жақын үйлерде жылу жоқ', magPhoto: 'магистральдан фото бар', magCheck: 'Жеке үйлерге бригада жібермей тұрып, магистраль мен жылу пунктін тексеріңіз.',
     magTag: 'магистраль?', mapHint: 'Орыннан түсірілген фотолар. Түсі — не түсірілгені. Бір-біріне 1 км ішіндегі жылусыз үйлер мен магистраль фотосы — ортақ себептің белгісі.',
     full: 'Жад толды — ескі фотоларды өшіріңіз', delPhoto: 'Фотоны өшіру',
-    botOn: '🤖 Telegram-бот қосулы', botOff: 'Telegram-бот өшірулі', newTg: 'Жаңа шағым:', notified: 'Telegram: {n} тұрғынға хабар жіберілді', askedBot: 'бот тұрғыннан сұрады',
+    botOn: '🤖 Telegram-бот қосулы', botOff: 'Telegram-бот өшірулі', newTg: 'Жаңа шағым:', notified: 'Telegram: {n} тұрғынға хабар жіберілді', askedBot: 'бот тұрғыннан сұрады', lowConf: '⚠ ЖИ сенімсіз — тексеріңіз', gist: 'Мәні',
     openForm: 'Тұрғын беті (сайт)',
     p: { 'нет отопления': 'Жылу жоқ', 'слабо греет': 'Әлсіз жылиды', 'воздух/шум': 'Ауа / шу', 'течь': 'Су ағу', 'другое': 'Басқа' },
     u: { 'критичный': 'Өте шұғыл', 'высокий': 'Шұғыл', 'средний': 'Орташа' },
@@ -268,7 +268,7 @@ const T = {
     magTitle: '⚠ Подозрение на магистраль', magNear: 'нет отопления в соседних домах', magPhoto: 'есть фото с магистрали', magCheck: 'Прежде чем слать бригады по домам — проверьте магистраль и тепловой пункт.',
     magTag: 'магистраль?', mapHint: 'Фото, снятые на месте. Цвет — что снято. Дома без тепла в пределах 1 км друг от друга и фото с магистрали — признак общей причины.',
     full: 'Память заполнена — удалите старые фото', delPhoto: 'Удалить фото',
-    botOn: '🤖 Telegram-бот подключён', botOff: 'Telegram-бот выключен', newTg: 'Новая жалоба:', notified: 'Telegram: сообщение отправлено {n} жителям', askedBot: 'бот спросил жителя',
+    botOn: '🤖 Telegram-бот подключён', botOff: 'Telegram-бот выключен', newTg: 'Новая жалоба:', notified: 'Telegram: сообщение отправлено {n} жителям', askedBot: 'бот спросил жителя', lowConf: '⚠ ИИ не уверен — проверьте', gist: 'Суть',
     openForm: 'Страница жителя (сайт)',
     p: { 'нет отопления': 'Нет отопления', 'слабо греет': 'Слабо греет', 'воздух/шум': 'Воздух / шум', 'течь': 'Течь', 'другое': 'Другое' },
     u: { 'критичный': 'Критично', 'высокий': 'Срочно', 'средний': 'Обычно' },
@@ -355,11 +355,14 @@ document.getElementById('resetBtn').onclick = loadDemo;
 
 // ---------- Инциденттер: біріктіру ----------
 const URG = ['средний', 'высокий', 'критичный'];
+const WINDOW_MS = 48 * 3600e3;
+const lowConf = c => c.p && typeof c.p.confidence === 'number' && c.p.confidence < 0.7;
 function incidents() {
   const map = new Map();
   for (const c of S.complaints) {
     const k = keyOf(c);
     if (!k) continue;
+    if (c.ts && Date.now() - c.ts > WINDOW_MS) continue;  // 48 сағаттан ескі шағым жаңа инцидентке қосылмайды (кестеде қалады)
     if (!map.has(k)) map.set(k, { key: k, items: [] });
     map.get(k).items.push(c);
   }
@@ -375,7 +378,9 @@ function incidents() {
     const times = inc.items.map(c => c.time).filter(Boolean).sort();
     return { ...inc, title: named.street ? `${named.street} ${named.house}` : inc.key, problem, urgency: URG[u],
       apts: uniq(ps.map(p => p.apt)), entr: uniq(ps.map(p => p.entrance)), first: times[0], last: times[times.length - 1],
-      manual: inc.items.some(c => c.manualKey != null) };
+      manual: inc.items.some(c => c.manualKey != null), low: inc.items.some(lowConf),
+      // Мәні: ең шұғыл шағымның ЖИ қысқаша сипаттамасы
+      gist: [...ps].sort((a, b) => URG.indexOf(b.urgency) - URG.indexOf(a.urgency))[0]?.summary || '' };
   });
   return list.sort((a, b) => !!S.confirmed[a.key] - !!S.confirmed[b.key] || URG.indexOf(b.urgency) - URG.indexOf(a.urgency) || b.items.length - a.items.length);
 }
@@ -408,15 +413,17 @@ function renderIncidents() {
         <span class="tag u-${inc.urgency}">${esc(T[lang].u[inc.urgency])}</span>
         ${magKeys().has(inc.key) ? `<span class="tag mag">${esc(t('magTag'))}</span>` : ''}
         ${inc.manual ? `<span class="tag man">${esc(t('manual'))}</span>` : ''}
+        ${inc.low ? `<span class="tag u-высокий">${esc(t('lowConf'))}</span>` : ''}
         ${done ? `<span class="tag ok">✓ ${esc(t('confirmed'))}</span>` : ''}
       </div>
+      ${inc.gist ? `<div class="hint" style="margin:4px 0">${esc(t('gist'))}: ${esc(inc.gist)}</div>` : ''}
       <div class="where">
         ${inc.entr.length ? `${esc(t('entr'))}: ${esc(inc.entr.join(', '))} · ` : ''}${inc.apts.length ? `${esc(t('apts'))}: ${esc(inc.apts.join(', '))} · ` : ''}
         ${inc.first ? `${esc(t('first'))} ${esc(inc.first)}${inc.last !== inc.first ? `, ${esc(t('last'))} ${esc(inc.last)}` : ''}` : ''}
       </div>
       <details ${inc.items.length <= 2 ? 'open' : ''}><summary>${esc(t('showTexts'))}</summary>
         ${inc.items.map(c => `<div class="cmp">
-          <div class="txt"><b>${esc(c.id)}</b> <span class="hint">${esc(c.time)} ${esc(c.channel)}${c.phone ? ' · 📱 ' + esc(c.phone) : ''}</span> ${esc(fullText(c))}</div>
+          <div class="txt"><b>${esc(c.id)}</b> <span class="hint">${esc(c.time)} ${esc(c.channel)}${c.phone ? ' · 📱 ' + esc(c.phone) : ''}</span>${lowConf(c) ? ` <span class="tag u-высокий">${esc(t('lowConf'))}</span>` : ''} ${esc(fullText(c))}</div>
           <div class="act">
             <button class="linkbtn" data-detach="${esc(c.id)}">${esc(t('detach'))}</button>
             <select data-move="${esc(c.id)}"><option value="">${esc(t('moveTo'))}</option>${opts}</select>
@@ -772,7 +779,7 @@ async function pullInbox() {
     if (!c) { c = { id: it.code }; S.complaints.push(c); }
     const time = new Date(it.created_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
     if (c.text !== it.text) { delete c.answer; delete c.manualKey; }  // жаңа мәтін — қайта топтаймыз; әйтпесе диспетчер түзетуі сақталады
-    Object.assign(c, { num: it.num, time, channel: it.channel, text: it.text, p: it.p, phone: it.phone, remote: true });
+    Object.assign(c, { num: it.num, ts: Date.parse(it.created_at), time, channel: it.channel, text: it.text, p: it.p, phone: it.phone, remote: true });
     // Тұрғынның фотосы мен орны — карточка мен картаға
     S.photos = (S.photos || []).filter(ph => !ph.id.startsWith(it.code + '#'));
     const pics = it.photos && it.photos.length ? it.photos : (it.lat != null ? [{ path: '', time: '' }] : []);
