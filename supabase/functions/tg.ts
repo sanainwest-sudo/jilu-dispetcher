@@ -132,13 +132,14 @@ Deno.serve(async (req) => {
   if (!tgToken()) return new Response('TELEGRAM_BOT_TOKEN жоқ (Edge Functions → Secrets)', { status: 500 });
   // Бір рет: вебхукты және мәзірді тіркеу (кез келген адам шақырса да зиянсыз — бот өзіне қайта тіркеледі)
   if (url.searchParams.get('setup') === '1') {
-    const hook = `https://${url.host}/functions/v1/tg`;
+    const hook = `${Deno.env.get('SUPABASE_URL')}/functions/v1/tg`;
     const ok = await tg('setWebhook', { url: hook, secret_token: await webhookSecret(), allowed_updates: ['message'], drop_pending_updates: true });
     await tg('setMyCommands', { commands: [
       { command: 'start', description: 'Бастау / Начать' }, { command: 'new', description: 'Шағым жазу / Новая жалоба' },
       { command: 'my', description: 'Шағымдарым / Мои жалобы' }, { command: 'help', description: 'Көмек / Помощь' }] });
     await tg('setChatMenuButton', { menu_button: { type: 'commands' } });
-    return new Response(JSON.stringify({ webhook: ok, bot: await getBotName() }), { headers: { 'Content-Type': 'application/json' } });
+    const info = await tg('getWebhookInfo');
+    return new Response(JSON.stringify({ webhook: ok, bot: await getBotName(), url: info?.url, last_error: info?.last_error_message ?? '' }), { headers: { 'Content-Type': 'application/json' } });
   }
   if (req.headers.get('x-telegram-bot-api-secret-token') !== await webhookSecret()) return new Response('forbidden', { status: 403 });
   try {

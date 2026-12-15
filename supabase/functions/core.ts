@@ -72,7 +72,7 @@ function offline(text: string) {
   };
 }
 
-async function openai(user: string) {
+async function openai(user: string, ms: number) {
   const key = env('OPENAI_API_KEY');
   if (!key) return null;
   try {
@@ -80,7 +80,7 @@ async function openai(user: string) {
       method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ model: env('OPENAI_MODEL') || 'gpt-5.4-mini', response_format: { type: 'json_object' },
         messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: user }] }),
-      signal: AbortSignal.timeout(90_000),
+      signal: AbortSignal.timeout(ms),
     });
     if (!r.ok) { console.error('OpenAI', r.status, await r.text()); return null; }
     const j = await r.json();
@@ -90,9 +90,10 @@ async function openai(user: string) {
 
 // Шағымдарды талдау: ЖИ (болмаса — ережелер), кілт = көше|үй|тепло/течь
 // deno-lint-ignore no-explicit-any
-export async function analyze(items: { id: string; text: string }[]): Promise<any[]> {
+// ms: бот үшін 25 с (Telegram қайта жібермесін), пульттегі топтама үшін ұзағырақ
+export async function analyze(items: { id: string; text: string }[], ms = 25_000): Promise<any[]> {
   const lines = items.map(it => `${it.id}: ${it.text}`).join('\n');
-  const res = await openai(`PROBLEMS: ${JSON.stringify(PROBLEMS)}\n\nЖАЛОБЫ:\n${lines}`);
+  const res = await openai(`PROBLEMS: ${JSON.stringify(PROBLEMS)}\n\nЖАЛОБЫ:\n${lines}`, ms);
   // deno-lint-ignore no-explicit-any
   const got = new Map<string, any>((res?.items ?? []).filter((o: any) => o && typeof o === 'object').map((o: any) => [String(o.id), o]));
   return items.map(it => {

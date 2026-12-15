@@ -72,7 +72,7 @@ Deno.serve(async (req) => {
   if (d.action === 'analyze') {
     const items = (Array.isArray(d.items) ? d.items : []).slice(0, 80)
       .map((t: { id: unknown; text: unknown }) => ({ id: String(t.id), text: String(t.text).slice(0, 2000) }));
-    const res = await analyze(items);
+    const res = await analyze(items, 110_000);
     return json({ items: res, offline: res.some(o => o.offline) });
   }
 

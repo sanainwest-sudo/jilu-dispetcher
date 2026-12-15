@@ -756,11 +756,11 @@ async function pullInbox() {
   if (error) { document.getElementById('botState').textContent = '⚠ ' + error.message; return; }
   document.getElementById('botState').textContent = t('botOn');
   if (!data.length) return;
-  // Фотолар жабық қоймада — уақытша сілтеме (1 сағат)
+  // Фотолар жабық қоймада — уақытша сілтеме (7 күн)
   const paths = data.flatMap(it => (it.photos || []).map(ph => ph.path));
   const urls = {};
   if (paths.length) {
-    const { data: signed } = await sb.storage.from('photos').createSignedUrls(paths, 3600);
+    const { data: signed } = await sb.storage.from('photos').createSignedUrls(paths, 7 * 24 * 3600);
     (signed || []).forEach(x => { if (x.signedUrl) urls[x.path] = x.signedUrl; });
   }
   let last = null;
@@ -771,8 +771,8 @@ async function pullInbox() {
     const isNew = !c;
     if (!c) { c = { id: it.code }; S.complaints.push(c); }
     const time = new Date(it.created_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    if (c.text !== it.text) { delete c.answer; delete c.manualKey; }  // жаңа мәтін — қайта топтаймыз; әйтпесе диспетчер түзетуі сақталады
     Object.assign(c, { num: it.num, time, channel: it.channel, text: it.text, p: it.p, phone: it.phone, remote: true });
-    delete c.answer; delete c.manualKey;
     // Тұрғынның фотосы мен орны — карточка мен картаға
     S.photos = (S.photos || []).filter(ph => !ph.id.startsWith(it.code + '#'));
     const pics = it.photos && it.photos.length ? it.photos : (it.lat != null ? [{ path: '', time: '' }] : []);
