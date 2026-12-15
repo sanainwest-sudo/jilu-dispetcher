@@ -37,7 +37,7 @@ const SYSTEM = `Ты — помощник диспетчера теплосет�
 
 // Офлайн режим үшін көше анықтамалығы (жұмыс нұсқасында — мекенжай тізілімі)
 const STREETS: Record<string, string> = {
-  'азат': 'Азаттык', 'сатпа': 'Сатпаева', 'сәтба': 'Сатпаева', 'satpa': 'Сатпаева', 'абай': 'Абая', 'абая': 'Абая',
+  'азат': 'Азаттык', 'сатпа': 'Сатпаева', 'сәтба': 'Сатпаева', 'сатба': 'Сатпаева', 'satpa': 'Сатпаева', 'абай': 'Абая', 'абая': 'Абая',
   'нурса': 'Нурсая', 'нұрса': 'Нурсая', 'курман': 'Курмангазы', 'құрман': 'Курмангазы', 'баймух': 'Баймуханова', 'баймұх': 'Баймуханова',
 };
 const LAT2CYR: Record<string, string> = { A: 'А', B: 'Б', V: 'В', a: 'А', b: 'Б', v: 'В' };
@@ -108,6 +108,10 @@ export async function analyze(items: { id: string; text: string }[], ms = 25_000
       if (m) o.house = h + m[1];
     }
     if (!PROBLEMS.includes(o.problem)) o.problem = problemByRules(it.text.toLowerCase());
+    // Белгілі көшелерді бір жазылуға келтіреміз (Сатбаева → Сатпаева), әйтпесе бір көше екі инцидентке бөлінеді
+    const sk = streetKey(o.street);
+    const canon = sk && Object.entries(STREETS).find(([k]) => sk.startsWith(k))?.[1];
+    if (canon) o.street = canon;
     if (!(streetKey(o.street) && houseKey(o.house))) o.need_clarify = true;
     // Сұрақ әрқашан екі тілде: қазақша, сосын орысша (ЖИ бір тілін ұмытса — дайын мәтін)
     if (!o.offline) {
@@ -172,6 +176,8 @@ export const T = {
                ru: 'Диспетчер подтвердил проблему по адресу {addr} ✅ Передано в аварийную службу. Спасибо за обращение!' } as Record<string, string>,
 };
 // Тұрғынға жауап әрқашан екі тілде: алдымен қазақша, сосын орысша
+// Сайт сілтемесі (Netlify) — Supabase Secrets-тегі SITE_URL; жоқ болса ештеңе қоспаймыз
+export const siteLine = () => env('SITE_URL') ? `\n\n🌐 Сайт: ${env('SITE_URL')}` : '';
 export const both = (x: Record<string, string>) => `${x.kk}\n\n${x.ru}`;
 export const PROBLEM_KK: Record<string, string> = { 'нет отопления': 'жылу жоқ', 'слабо греет': 'әлсіз жылиды', 'воздух/шум': 'ауа / шу', 'течь': 'су ағу', 'другое': 'басқа' };
 export const MENU = {

@@ -233,7 +233,7 @@ const T = {
     yes: 'иә', no: 'жоқ', unclear: 'нақтылауда',
     tabMap: 'Карта', photo: '📷 Орыннан фото', pTitle: 'Орыннан фото', pKind: 'Не түсірілді', pNote: 'Түсініктеме (не көрдіңіз)',
     pShot: '📷 Түсіру / таңдау', pGps: '📍 Менің орным', pMapHint: 'Координат — GPS, фото EXIF немесе картаны басыңыз', pSave: 'Сақтау', pCancel: 'Жабу',
-    gWait: 'Координат анықталуда…', gNone: 'Координат табылмады — картаны басып, нүктені қойыңыз', gFrom: { gps: 'GPS', exif: 'фото EXIF', map: 'картадан' },
+    gWait: 'Координат анықталуда…', gNone: 'Координат табылмады — картаны басып, нүктені қойыңыз', gFrom: { gps: 'GPS', exif: 'фото EXIF', map: 'картадан' }, geoAddr: 'Нүкте мекенжай бойынша', geoStreet: 'Нүкте көше бойынша (үй табылмады)', geoCnt: 'шағым', geoRes: 'Шағым берушінің орны (қосымша)',
     kinds: { 'дом': 'Үй (подвал, стояк, батарея)', 'тп': 'Жылу пункті (ЖП/ИТП)', 'магистраль': 'Магистраль / жылу трассасы', 'колодец': 'Жылу камерасы (құдық)' },
     magTitle: '⚠ Магистраль күдігі', magNear: 'бір-біріне жақын үйлерде жылу жоқ', magPhoto: 'магистральдан фото бар', magCheck: 'Жеке үйлерге бригада жібермей тұрып, магистраль мен жылу пунктін тексеріңіз.',
     magTag: 'магистраль?', mapHint: 'Орыннан түсірілген фотолар. Түсі — не түсірілгені. Бір-біріне 1 км ішіндегі жылусыз үйлер мен магистраль фотосы — ортақ себептің белгісі.',
@@ -263,7 +263,7 @@ const T = {
     yes: 'да', no: 'нет', unclear: 'на уточнении',
     tabMap: 'Карта', photo: '📷 Фото с места', pTitle: 'Фото с места', pKind: 'Что снято', pNote: 'Комментарий (что видно)',
     pShot: '📷 Снять / выбрать', pGps: '📍 Моё место', pMapHint: 'Координаты — GPS, EXIF фото или нажмите на карту', pSave: 'Сохранить', pCancel: 'Закрыть',
-    gWait: 'Определяю координаты…', gNone: 'Координаты не найдены — нажмите на карту и поставьте точку', gFrom: { gps: 'GPS', exif: 'EXIF фото', map: 'с карты' },
+    gWait: 'Определяю координаты…', gNone: 'Координаты не найдены — нажмите на карту и поставьте точку', gFrom: { gps: 'GPS', exif: 'EXIF фото', map: 'с карты' }, geoAddr: 'Точка по адресу', geoStreet: 'Точка по улице (дом не найден)', geoCnt: 'жалоб', geoRes: 'Где был заявитель (дополнительно)',
     kinds: { 'дом': 'Дом (подвал, стояк, батарея)', 'тп': 'Тепловой пункт (ЦТП/ИТП)', 'магистраль': 'Магистраль / теплотрасса', 'колодец': 'Тепловая камера (колодец)' },
     magTitle: '⚠ Подозрение на магистраль', magNear: 'нет отопления в соседних домах', magPhoto: 'есть фото с магистрали', magCheck: 'Прежде чем слать бригады по домам — проверьте магистраль и тепловой пункт.',
     magTag: 'магистраль?', mapHint: 'Фото, снятые на месте. Цвет — что снято. Дома без тепла в пределах 1 км друг от друга и фото с магистрали — признак общей причины.',
@@ -348,7 +348,7 @@ async function analyze(list) {
   } catch (e) {
     status.textContent = 'Қате: ' + e.message;
   } finally { runBtn.disabled = false; }
-  save(); renderAll();
+  save(); renderAll(); geocodeAll();
 }
 runBtn.onclick = () => analyze(S.complaints);
 document.getElementById('resetBtn').onclick = loadDemo;
@@ -697,7 +697,7 @@ function dist(a, b) { // метр, гаверсинус
 const NEAR_M = 1000;
 function magGroups() {
   const heat = incidents().filter(i => i.key.endsWith('|тепло') && i.problem === 'нет отопления')
-    .map(i => ({ inc: i, pt: photosOf(i.key).find(p => p.lat != null) })).filter(x => x.pt);
+    .map(i => ({ inc: i, pt: incPoint(i) })).filter(x => x.pt);
   const mags = (S.photos || []).filter(p => p.kind === 'магистраль');
   const groups = [];
   // магистраль фотосы маңындағы жылусыз үйлер
@@ -726,6 +726,44 @@ function renderMag() {
     ${esc(t('magCheck'))}</div>`).join('');
 }
 
+// ---------- Мекенжай → координат (OpenStreetMap Nominatim) ----------
+// Тұрғынның GPS-і басқа жерде болуы мүмкін (жұмыста, көршіде) — мекенжай жазылса, картада негізгі нүкте сол
+const GEO_URL = 'https://nominatim.openstreetmap.org/search';
+let geoBusy = false;
+// Кэш мекенжай бойынша (көше|үй): бір үйдің жылу мен су ағу инциденттері бір нүктеде
+const geoKey = k => k.split('|').slice(0, 2).join('|');
+const geoOf = k => (S.geo || {})[geoKey(k)];
+async function geoFind(street, house) {
+  // Тек Атырау қаласының шегінде іздейміз (bounded), әйтпесе аттас көше басқа елді мекеннен шығады
+  const q = new URLSearchParams({ format: 'json', limit: '1', addressdetails: '1', countrycodes: 'kz', viewbox: '51.78,47.17,52.02,47.04', bounded: '1',
+    street: house ? `${house} ${street}` : street });
+  try { const r = await fetch(`${GEO_URL}?${q}`, { headers: { 'Accept-Language': 'ru' } }); return (await r.json())[0] || null; }
+  catch { return null; }
+}
+async function geocodeAll() {
+  if (geoBusy) return;
+  geoBusy = true; S.geo = S.geo || {};
+  try {
+    for (const inc of incidents()) {
+      const p = inc.items.map(c => c.p || {}).find(p => p.street && p.house);
+      if (!p || S.geo[geoKey(inc.key)]) continue;
+      // алдымен үй дәлдігімен, табылмаса — көше бойынша (дәл емес деп белгілейміз); Nominatim шегі — секундына 1 сұрау
+      let g = await geoFind(p.street, p.house);
+      const exact = !!(g && g.address && g.address.house_number);  // үй нөмірі табылса ғана «дәл»
+      await new Promise(r => setTimeout(r, 1100));
+      if (!g) { g = await geoFind(p.street, ''); await new Promise(r => setTimeout(r, 1100)); }
+      S.geo[geoKey(inc.key)] = g ? { lat: +g.lat, lon: +g.lon, exact } : { none: true };
+      save(); renderMap(); renderMag();
+    }
+  } finally { geoBusy = false; }
+}
+// Инцидент нүктесі: мекенжай → болмаса тұрғынның/диспетчердің фото-координаты
+function incPoint(inc) {
+  const g = geoOf(inc.key);
+  if (g && g.lat != null) return { lat: g.lat, lon: g.lon, addr: true, exact: g.exact };
+  return photosOf(inc.key).find(p => p.lat != null) || null;
+}
+
 // ---------- Үлкен карта ----------
 let bigMap = null, bigLayer = null;
 const KIND_COLOR = { 'дом': '#2563eb', 'тп': '#7c3aed', 'магистраль': '#dc2626', 'колодец': '#d97706' };
@@ -740,9 +778,27 @@ function renderMap() {
   bigLayer.clearLayers();
   const incs = Object.fromEntries(incidents().map(i => [i.key, i]));
   const pts = [];
+  // Мекенжай нүктелері — негізгі
+  for (const inc of Object.values(incs)) {
+    const g = geoOf(inc.key);
+    if (!g || g.lat == null) continue;
+    L.circleMarker([g.lat, g.lon], { radius: 11, color: '#fff', weight: 3, fillColor: KIND_COLOR['дом'], fillOpacity: 1 })
+      .bindPopup(`<b>🏠 ${esc(inc.title)}</b><br>${esc(t(g.exact ? 'geoAddr' : 'geoStreet'))}<br>${esc(inc.items.length)} ${esc(t('geoCnt'))}`)
+      .addTo(bigLayer);
+    pts.push([g.lat, g.lon]);
+  }
   for (const p of S.photos || []) {
     const inc = incs[p.key];
     if (p.lat == null) continue;
+    const g = geoOf(p.key);
+    if (p.res && g && g.lat != null) {
+      // Мекенжай бар — тұрғын координаты тек қосымша: сұр нүкте + үзік сызық
+      L.polyline([[p.lat, p.lon], [g.lat, g.lon]], { color: '#94a3b8', weight: 1.5, dashArray: '4 6' }).addTo(bigLayer);
+      L.circleMarker([p.lat, p.lon], { radius: 5, color: '#fff', weight: 1, fillColor: '#94a3b8', fillOpacity: .9 })
+        .bindPopup(`${esc(t('geoRes'))}<br><b>${esc(inc ? inc.title : p.key)}</b><br>${esc(p.note)}${p.img ? `<br><img src="${p.img}" style="width:220px;border-radius:6px;margin-top:4px">` : ''}`)
+        .addTo(bigLayer);
+      continue;
+    }
     L.circleMarker([p.lat, p.lon], { radius: 9, color: '#fff', weight: 2, fillColor: KIND_COLOR[p.kind] || '#333', fillOpacity: .95 })
       .bindPopup(`<b>${esc(inc ? inc.title : p.key)}</b><br>${esc(T[lang].kinds[p.kind])}<br>${esc(new Date(p.time).toLocaleString())}<br>${esc(p.note)}${p.img ? `<br><img src="${p.img}" style="width:220px;border-radius:6px;margin-top:4px">` : ''}`)
       .addTo(bigLayer);
@@ -784,10 +840,10 @@ async function pullInbox() {
     S.photos = (S.photos || []).filter(ph => !ph.id.startsWith(it.code + '#'));
     const pics = it.photos && it.photos.length ? it.photos : (it.lat != null ? [{ path: '', time: '' }] : []);
     pics.forEach((ph, i) => S.photos.push({ id: `${it.code}#${i}`, key: keyOf(c), kind: 'дом', note: `${c.channel}${c.phone ? ' · ' + c.phone : ''}`,
-      lat: it.lat ?? null, lon: it.lon ?? null, src: 'gps', time: ph.time || it.created_at, img: urls[ph.path] || '' }));
+      lat: it.lat ?? null, lon: it.lon ?? null, src: 'gps', res: true, time: ph.time || it.created_at, img: urls[ph.path] || '' }));
     if (isNew || keyOf(c)) last = c;
   }
-  save(); renderAll();
+  save(); renderAll(); geocodeAll();
   if (last) {
     status.textContent = `${t('newTg')} ${last.id} — ${last.p.need_clarify ? t('askedBot') : `${last.p.street} ${last.p.house}`}`;
     if (keyOf(last)) flash(keyOf(last));
@@ -808,7 +864,7 @@ function start(session) {
   if (!S.complaints.length) loadDemo();
   const h = location.hash.slice(1);
   if (['inc', 'clar', 'map', 'all', 'acc'].includes(h)) openTab(h);
-  pullInbox();
+  pullInbox(); geocodeAll();
   // Жаңа шағым бірден (Realtime), қосымша — әр 20 секунд
   sb.channel('complaints').on('postgres_changes', { event: '*', schema: 'public', table: 'complaints' }, () => pullInbox()).subscribe();
   setInterval(pullInbox, 20000);

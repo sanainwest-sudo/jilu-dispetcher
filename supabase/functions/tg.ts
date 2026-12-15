@@ -1,5 +1,5 @@
 // Telegram вебхугы: тұрғынның хабары → нөмірді растау → шағым → ЖИ → жауап
-import { analyzeComplaint, both, db, getBotName, MENU, overLimit, PHONE_KB, PROBLEM_KK, savePhoto, send, T, tg, tgToken, webhookSecret } from './core.ts';
+import { analyzeComplaint, both, db, getBotName, MENU, overLimit, PHONE_KB, PROBLEM_KK, savePhoto, send, siteLine, T, tg, tgToken, webhookSecret } from './core.ts';
 
 // deno-lint-ignore no-explicit-any
 type Msg = any;
@@ -65,8 +65,8 @@ async function handle(msg: Msg) {
         if (r.phone) return verified(chat, r.phone);  // бұрын растаған — бірден сайтқа рұқсат
       }
     }
-    if (r.phone) return send(chat, T.start, MENU);
-    await send(chat, T.start);
+    if (r.phone) return send(chat, T.start + siteLine(), MENU);
+    await send(chat, T.start + siteLine());
     return send(chat, T.need_phone, PHONE_KB);
   }
   if (msg.contact) {
@@ -74,7 +74,7 @@ async function handle(msg: Msg) {
     if (msg.contact.user_id !== msg.from?.id) return send(chat, T.not_own, PHONE_KB);
     return verified(chat, '+' + String(msg.contact.phone_number).replace(/^\+/, ''));
   }
-  if (text === T.m_help || cmd === '/help') return send(chat, T.help, MENU);
+  if (text === T.m_help || cmd === '/help') return send(chat, T.help + siteLine(), MENU);
   if (!r.phone) {
     if (text || msg.photo) await db.from('residents').update({ pending: { msg } }).eq('chat_id', chat);  // растағаннан кейін өңдейміз
     return send(chat, T.need_phone, PHONE_KB);
