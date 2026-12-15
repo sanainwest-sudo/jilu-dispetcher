@@ -170,6 +170,7 @@
   <button data-tab="map" data-t="tabMap"></button>
   <button data-tab="all" data-t="tabAll"></button>
   <button data-tab="acc" data-t="tabAcc"></button>
+  <button data-tab="ksk" data-t="tabKsk"></button>
 </nav>
 </div>
 <main>
@@ -217,6 +218,16 @@
     <div class="stats" id="accStats"></div>
     <div class="table-wrap"><table id="accTable"></table></div>
     <p class="note" data-t="demoNote"></p>
+  </section>
+
+  <!-- 5. КСК: ботқа қосылу сілтемелері -->
+  <section id="tab-ksk" hidden>
+    <div class="row">
+      <p class="hint" data-t="kskHint" style="flex:1;margin:0"></p>
+      <button class="btn light" id="kskReload" data-t="kskReload"></button>
+    </div>
+    <div class="table-wrap"><table id="kskTable"></table></div>
+    <p class="note" data-t="kskNote"></p>
   </section>
 </main>
 
@@ -277,7 +288,8 @@
 const T = {
   kk: {
     title: 'Жылу диспетчері — ЖИ', subtitle: 'Шағымдар → мекенжай мен мәселе → бір үйдің шағымдары бір инцидентке. Қазақша және орысша.',
-    tabInc: 'Инциденттер', tabClar: 'Нақтылау', tabAll: 'Барлық шағымдар', tabAcc: 'Дәлдік',
+    tabInc: 'Инциденттер', tabClar: 'Нақтылау', tabAll: 'Барлық шағымдар', tabAcc: 'Дәлдік', tabKsk: 'КСК',
+    kskHint: 'Сілтемені төрағаға не сантехникке жіберіңіз (WhatsApp, SMS). Ол ботта нөмірін растаған соң тапсырмалар Telegram-ға келеді.', kskReload: '↻ Жаңарту', kskName: 'КСК', kskDist: 'Аудан', kskAddr: 'Мекенжайлар', kskLinked: '✅ қосылған', kskNot: '⏳ қосылмаған', kskCopy: 'Сілтемені көшіру', kskNote: 'ДЕМО: КСК атаулары мен мекенжай аралықтары шартты.',
     run: 'ЖИ талдауы', reset: 'Демо шағымдарды қайта жүктеу', newTitle: 'Жаңа шағым (WhatsApp, қоңырау, Telegram — мәтінді қойыңыз)', add: 'Қосу',
     wait: 'ЖИ талдап жатыр…', offline: 'ИИ қолжетімсіз — офлайн ережелер (әлсіздеу)', done: 'Талдау дайын',
     sComplaints: 'шағым', sIncidents: 'инцидент (мәселе)', sClar: 'нақтылау керек', sConfirmed: 'диспетчер растады', sPending: 'талданбаған',
@@ -308,7 +320,8 @@ const T = {
   },
   ru: {
     title: 'AI-диспетчер по отоплению', subtitle: 'Жалобы → адрес и проблема → жалобы одного дома в один инцидент. Казахский и русский.',
-    tabInc: 'Инциденты', tabClar: 'Уточнить', tabAll: 'Все жалобы', tabAcc: 'Точность',
+    tabInc: 'Инциденты', tabClar: 'Уточнить', tabAll: 'Все жалобы', tabAcc: 'Точность', tabKsk: 'КСК',
+    kskHint: 'Отправьте ссылку председателю или сантехнику (WhatsApp, SMS). После подтверждения номера в боте заявки будут приходить в Telegram.', kskReload: '↻ Обновить', kskName: 'КСК', kskDist: 'Район', kskAddr: 'Адреса', kskLinked: '✅ подключён', kskNot: '⏳ не подключён', kskCopy: 'Копировать ссылку', kskNote: 'ДЕМО: названия КСК и диапазоны адресов условные.',
     run: 'Разбор ИИ', reset: 'Загрузить демо-жалобы заново', newTitle: 'Новая жалоба (WhatsApp, звонок, Telegram — вставьте текст)', add: 'Добавить',
     wait: 'ИИ разбирает…', offline: 'ИИ недоступен — офлайн-правила (слабее)', done: 'Разбор готов',
     sComplaints: 'жалоб', sIncidents: 'инцидентов (проблем)', sClar: 'нужно уточнить', sConfirmed: 'подтвердил диспетчер', sPending: 'не разобрано',
@@ -925,7 +938,29 @@ async function pullInbox() {
   }
 }
 
-function renderAll() { renderMag(); renderMap(); renderIncidents(); renderClar(); renderAllTable(); renderAcc(); }
+function renderAll() { renderMag(); renderMap(); renderIncidents(); renderClar(); renderAllTable(); renderAcc(); renderKsk(); }
+
+// ---------- КСК қойындысы: кім ботқа қосылған, шақыру сілтемелері ----------
+const kskLink = inv => `https://t.me/${CFG.bot}?start=ksk_${inv}`;
+function renderKsk() {
+  const el = document.getElementById('kskTable');
+  if (!el) return;
+  const cell = (k, r) => {
+    const on = r === 'chair' ? k.chair_chat : k.plumber_chat, inv = r === 'chair' ? k.chair_invite : k.plumber_invite;
+    return `<td>${on ? t('kskLinked') : t('kskNot')}<br><button class="btn light" style="margin-top:4px;padding:5px 10px;font-size:13px" data-kcopy="${esc(kskLink(inv))}">${esc(t('kskCopy'))}</button></td>`;
+  };
+  const cap = w => w.charAt(0).toUpperCase() + w.slice(1);
+  const addr = k => (k.rules || []).map(r => r.from > 1 || r.to < 999 ? `${cap(r.street)} ${r.from}–${r.to}` : cap(r.street)).join(', ');
+  el.innerHTML = `<tr><th>${esc(t('kskName'))}</th><th>${esc(t('kskDist'))}</th><th>${esc(t('kskAddr'))}</th><th>${esc(t('rChairB'))}</th><th>${esc(t('rPlumberB'))}</th></tr>`
+    + SH.ksk.map(k => `<tr><td><b>${esc(k.name)}</b></td><td>${esc(k.district)}</td><td>${esc(addr(k))}</td>${cell(k, 'chair')}${cell(k, 'plumber')}</tr>`).join('');
+}
+document.getElementById('kskTable').onclick = async e => {
+  const b = e.target.closest('[data-kcopy]'); if (!b) return;
+  try { await navigator.clipboard.writeText(b.dataset.kcopy); b.textContent = t('copied'); }
+  catch { prompt('', b.dataset.kcopy); }  // көшіру рұқсаты жоқ болса — қолмен көшіру
+  setTimeout(() => b.textContent = t('kskCopy'), 1500);
+};
+document.getElementById('kskReload').onclick = () => loadShared();
 
 // ---------- Ортақ күй: растау, жіберу — базада, бүкіл диспетчерлер бірден көреді ----------
 const SH = { actions: [], ksk: [], names: {}, me: null };
@@ -1011,7 +1046,7 @@ function start(session) {
   started = true;
   if (!S.complaints.length) loadDemo();
   const h = location.hash.slice(1);
-  if (['inc', 'clar', 'map', 'all', 'acc'].includes(h)) openTab(h);
+  if (['inc', 'clar', 'map', 'all', 'acc', 'ksk'].includes(h)) openTab(h);
   SH.me = { id: session.user.id, name: session.user.email.split('@')[0] };
   sb.from('dispatchers').select('name').eq('user_id', session.user.id).maybeSingle()
     .then(({ data }) => { if (data && data.name) SH.me.name = data.name; document.getElementById('meName').textContent = '👤 ' + SH.me.name; });
