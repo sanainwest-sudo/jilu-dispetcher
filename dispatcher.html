@@ -322,7 +322,8 @@ const T = {
     magTitle: '⚠ Магистраль күдігі', magNear: 'бір-біріне жақын үйлерде жылу жоқ', magPhoto: 'магистральдан фото бар', magCheck: 'Жеке үйлерге бригада жібермей тұрып, магистраль мен жылу пунктін тексеріңіз.',
     magTag: 'магистраль?', mapHint: 'Орыннан түсірілген фотолар. Түсі — не түсірілгені. Бір-біріне 1 км ішіндегі жылусыз үйлер мен магистраль фотосы — ортақ себептің белгісі.',
     full: 'Жад толды — ескі фотоларды өшіріңіз', delPhoto: 'Фотоны өшіру',
-    act: { confirm: '✓ расталды', unconfirm: '↩ растау болдырылмады', send: '📤 жіберілді', accept: '✅ қабылдады', done: '🔧 орындалды' }, rChair: 'төраға', rPlumber: 'сантехник', sendBtn: '📤 Жіберу', dWait: 'Жіберілуде…', dKsk: 'КСК (мекенжай бойынша)', dRole: 'Кімге', rPlumberB: '🔧 Сантехник', rChairB: '👔 КСК төрағасы', dNote: 'Ескерту (міндетті емес)', dSend: 'Telegram-ға жіберу', dAutoOk: 'Мекенжай бойынша табылды', dAutoNo: 'Мекенжай бойынша КСК табылмады — тізімнен таңдаңыз', dNotLinked: 'Бұл адам ботқа әлі қосылмаған. Төмендегі сілтемені оған жіберіңіз (WhatsApp, SMS) — ботта нөмірін растаған соң тапсырмалар келеді:',
+    act: { confirm: '✓ расталды', unconfirm: '↩ растау болдырылмады', send: '📤 жіберілді', accept: '✅ қабылдады', done: '🔧 орындалды', take: '🙋 жұмысқа алды', release: '↩ босатты' },
+    takeBtn: '🙋 Жұмысқа алу', releaseBtn: 'Босату', grabBtn: 'Өзіме алу', leads: 'жүргізеді', iLead: 'Сіз жүргізесіз', otherLeads: 'Бұл инцидентті {who} жүргізеді. Бәрібір жалғастырасыз ба?', rChair: 'төраға', rPlumber: 'сантехник', sendBtn: '📤 Жіберу', dWait: 'Жіберілуде…', dKsk: 'КСК (мекенжай бойынша)', dRole: 'Кімге', rPlumberB: '🔧 Сантехник', rChairB: '👔 КСК төрағасы', dNote: 'Ескерту (міндетті емес)', dSend: 'Telegram-ға жіберу', dAutoOk: 'Мекенжай бойынша табылды', dAutoNo: 'Мекенжай бойынша КСК табылмады — тізімнен таңдаңыз', dNotLinked: 'Бұл адам ботқа әлі қосылмаған. Төмендегі сілтемені оған жіберіңіз (WhatsApp, SMS) — ботта нөмірін растаған соң тапсырмалар келеді:',
     botOn: '🤖 Telegram-бот қосулы', botOff: 'Telegram-бот өшірулі', newTg: 'Жаңа шағым:', notified: 'Telegram: {n} тұрғынға хабар жіберілді', askedBot: 'бот тұрғыннан сұрады', lowConf: '⚠ ЖИ сенімсіз — тексеріңіз', gist: 'Мәні',
     openForm: 'Тұрғын беті (сайт)',
     p: { 'нет отопления': 'Жылу жоқ', 'слабо греет': 'Әлсіз жылиды', 'воздух/шум': 'Ауа / шу', 'течь': 'Су ағу', 'другое': 'Басқа' },
@@ -356,7 +357,8 @@ const T = {
     magTitle: '⚠ Подозрение на магистраль', magNear: 'нет отопления в соседних домах', magPhoto: 'есть фото с магистрали', magCheck: 'Прежде чем слать бригады по домам — проверьте магистраль и тепловой пункт.',
     magTag: 'магистраль?', mapHint: 'Фото, снятые на месте. Цвет — что снято. Дома без тепла в пределах 1 км друг от друга и фото с магистрали — признак общей причины.',
     full: 'Память заполнена — удалите старые фото', delPhoto: 'Удалить фото',
-    act: { confirm: '✓ подтверждено', unconfirm: '↩ подтверждение отменено', send: '📤 отправлено', accept: '✅ принял', done: '🔧 выполнено' }, rChair: 'председатель', rPlumber: 'сантехник', sendBtn: '📤 Отправить', dWait: 'Отправляем…', dKsk: 'КСК (по адресу)', dRole: 'Кому', rPlumberB: '🔧 Сантехник', rChairB: '👔 Председатель КСК', dNote: 'Комментарий (необязательно)', dSend: 'Отправить в Telegram', dAutoOk: 'Найдено по адресу', dAutoNo: 'КСК по адресу не найден — выберите из списка', dNotLinked: 'Этот человек ещё не подключён к боту. Отправьте ему ссылку (WhatsApp, SMS) — после подтверждения номера в боте будут приходить заявки:',
+    act: { confirm: '✓ подтверждено', unconfirm: '↩ подтверждение отменено', send: '📤 отправлено', accept: '✅ принял', done: '🔧 выполнено', take: '🙋 взял в работу', release: '↩ отпустил' },
+    takeBtn: '🙋 Беру в работу', releaseBtn: 'Отпустить', grabBtn: 'Забрать себе', leads: 'ведёт', iLead: 'Вы ведёте', otherLeads: 'Этот инцидент ведёт {who}. Всё равно продолжить?', rChair: 'председатель', rPlumber: 'сантехник', sendBtn: '📤 Отправить', dWait: 'Отправляем…', dKsk: 'КСК (по адресу)', dRole: 'Кому', rPlumberB: '🔧 Сантехник', rChairB: '👔 Председатель КСК', dNote: 'Комментарий (необязательно)', dSend: 'Отправить в Telegram', dAutoOk: 'Найдено по адресу', dAutoNo: 'КСК по адресу не найден — выберите из списка', dNotLinked: 'Этот человек ещё не подключён к боту. Отправьте ему ссылку (WhatsApp, SMS) — после подтверждения номера в боте будут приходить заявки:',
     botOn: '🤖 Telegram-бот подключён', botOff: 'Telegram-бот выключен', newTg: 'Новая жалоба:', notified: 'Telegram: сообщение отправлено {n} жителям', askedBot: 'бот спросил жителя', lowConf: '⚠ ИИ не уверен — проверьте', gist: 'Суть',
     openForm: 'Страница жителя (сайт)',
     p: { 'нет отопления': 'Нет отопления', 'слабо греет': 'Слабо греет', 'воздух/шум': 'Воздух / шум', 'течь': 'Течь', 'другое': 'Другое' },
@@ -452,6 +454,31 @@ function cTs(c) {
   if (!m) return 0;
   const d = new Date(); d.setHours(+m[1], +m[2], 0, 0); return d.getTime();
 }
+// Инцидентті кім жүргізеді: соңғы take/release
+function takerOf(key) {
+  const x = actsOf(key).filter(a => a.action === 'take' || a.action === 'release').at(-1);
+  return x && x.action === 'take' ? x : null;
+}
+const hhmm = ts => new Date(ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+function takeTag(key) {
+  const x = takerOf(key);
+  if (!x) return '';
+  return x.by_user === SH.me?.id ? `<span class="tag ok">👤 ${esc(t('iLead'))} · ${hhmm(x.created_at)}</span>`
+    : `<span class="tag mag">👤 ${esc(x.by_name || '')} ${esc(t('leads'))} · ${hhmm(x.created_at)}</span>`;
+}
+function takeBtn(key) {
+  const x = takerOf(key);
+  if (!x) return `<button class="btn light sm" data-take="${esc(key)}">${esc(t('takeBtn'))}</button>`;
+  if (x.by_user === SH.me?.id) return `<button class="btn light sm" data-release="${esc(key)}">${esc(t('releaseBtn'))}</button>`;
+  return `<button class="btn light sm" data-grab="${esc(key)}">${esc(t('grabBtn'))}</button>`;
+}
+// Басқа диспетчер жүргізсе — сұраймыз; ешкім жүргізбесе — өзіме аламыз
+async function guardTake(key) {
+  const x = takerOf(key);
+  if (x && x.by_user !== SH.me.id && !confirm(t('otherLeads').replace('{who}', x.by_name || ''))) return false;
+  if (!x || x.by_user !== SH.me.id) await addAction(key, 'take');
+  return true;
+}
 function distTag(key) {
   const d = distOf(key), o = d ? ownerOf(d) : null;
   if (!d) return `<span class="tag other">${esc(t('noDist'))}</span>`;
@@ -532,6 +559,7 @@ function renderIncidents() {
       <div class="meta">
         <span class="tag cnt">${inc.items.length} ${esc(t('complaints'))}</span>
         ${distTag(inc.key)}
+        ${takeTag(inc.key)}
         <span class="tag">${esc(T[lang].p[inc.problem] || inc.problem)}</span>
         <span class="tag u-${inc.urgency}">${esc(T[lang].u[inc.urgency])}</span>
         ${magKeys().has(inc.key) ? `<span class="tag mag">${esc(t('magTag'))}</span>` : ''}
@@ -558,6 +586,7 @@ function renderIncidents() {
       ${photosOf(inc.key).some(ph => ph.img) ? `<div class="thumbs">${photosOf(inc.key).filter(ph => ph.img).map(ph => `<img src="${ph.img}" data-photo="${esc(ph.id)}" title="${esc(T[lang].kinds[ph.kind])}">`).join('')}</div>` : ''}
       <div class="foot">
         <button class="btn light sm" data-photo-add="${esc(inc.key)}">${esc(t('photo'))}</button>
+        ${takeBtn(inc.key)}
         <button class="btn sm" data-send="${esc(inc.key)}">${esc(t('sendBtn'))}</button>
         ${done ? `<button class="btn light sm" data-unconfirm="${esc(inc.key)}">${esc(t('unconfirm'))}</button>`
                : `<button class="btn ok sm" data-confirm="${esc(inc.key)}">${esc(t('confirm'))}</button>`}
@@ -567,13 +596,16 @@ function renderIncidents() {
 }
 
 // Диспетчер әрекеттері
-document.getElementById('incidents').addEventListener('click', e => {
+document.getElementById('incidents').addEventListener('click', async e => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.photoAdd) return openPhoto(b.dataset.photoAdd);
-  if (b.dataset.send) return openSend(b.dataset.send);
+  if (b.dataset.take || b.dataset.grab) return guardTake(b.dataset.take || b.dataset.grab);
+  if (b.dataset.release) return addAction(b.dataset.release, 'release');
+  if (b.dataset.send) { if (await guardTake(b.dataset.send)) openSend(b.dataset.send); return; }
   if (b.dataset.confirm) {
     const key = b.dataset.confirm, inc = incidents().find(i => i.key === key);
+    if (!await guardTake(key)) return;
     addAction(key, 'confirm');
     const nums = inc.items.filter(c => c.remote && c.num).map(c => c.num);
     if (nums.length) api('notify', { nums, addr: inc.title })
