@@ -299,6 +299,7 @@ const T = {
     tabInc: 'Инциденттер', tabClar: 'Нақтылау', tabAll: 'Барлық шағымдар', tabAcc: 'Дәлдік', tabKsk: 'КСК / ОСИ',
     kskHint: 'Сілтемені төрағаға не сантехникке жіберіңіз (WhatsApp, SMS). Ол ботта нөмірін растаған соң тапсырмалар Telegram-ға келеді.', kskReload: '↻ Жаңарту', kskName: 'КСК', kskDist: 'Аудан', kskAddr: 'Мекенжайлар', kskLinked: '✅ қосылған', kskNot: '⏳ қосылмаған', kskCopy: 'Сілтемені көшіру', kskNote: 'ДЕМО: КСК атаулары мен мекенжай аралықтары шартты.',
     vMine: 'Менің аудандарым', vAll: 'Барлығы', vHint: 'Сіздің аудандарыңыз', noDist: 'Ауданы жоқ', noDistHint: 'аудан бекітілмеген — «КСК» қойындысында таңдаңыз', kskDisp: 'Жауапты диспетчер', nobody: '— ешкім —', otherNew: 'Басқа ауданда жаңа шағым',
+    returned: 'Тұрғын қайтарды — қайта жіберіңіз',
     fbTitle: 'Тұрғындар пікірі', fbBad: 'Тұрғындар: шешілмеді', fbWait: 'жауап күтілуде', fbBadTag: '👎 Шешілмеді',
     run: 'ЖИ талдауы', reset: 'Демо шағымдарды қайта жүктеу', newTitle: 'Жаңа шағым (WhatsApp, қоңырау, Telegram — мәтінді қойыңыз)', add: 'Қосу',
     wait: 'ЖИ талдап жатыр…', offline: 'ИИ қолжетімсіз — офлайн ережелер (әлсіздеу)', done: 'Талдау дайын',
@@ -334,6 +335,7 @@ const T = {
     tabInc: 'Инциденты', tabClar: 'Уточнить', tabAll: 'Все жалобы', tabAcc: 'Точность', tabKsk: 'КСК / ОСИ',
     kskHint: 'Отправьте ссылку председателю или сантехнику (WhatsApp, SMS). После подтверждения номера в боте заявки будут приходить в Telegram.', kskReload: '↻ Обновить', kskName: 'КСК', kskDist: 'Район', kskAddr: 'Адреса', kskLinked: '✅ подключён', kskNot: '⏳ не подключён', kskCopy: 'Копировать ссылку', kskNote: 'ДЕМО: названия КСК и диапазоны адресов условные.',
     vMine: 'Мои районы', vAll: 'Все', vHint: 'Ваши районы', noDist: 'Без района', noDistHint: 'район не закреплён — выберите во вкладке «КСК»', kskDisp: 'Ответственный диспетчер', nobody: '— никто —', otherNew: 'Новая жалоба в другом районе',
+    returned: 'Возвращён жителем — отправьте снова',
     fbTitle: 'Отзывы жителей', fbBad: 'Жители: не решено', fbWait: 'ждём ответа', fbBadTag: '👎 Не решено',
     run: 'Разбор ИИ', reset: 'Загрузить демо-жалобы заново', newTitle: 'Новая жалоба (WhatsApp, звонок, Telegram — вставьте текст)', add: 'Добавить',
     wait: 'ИИ разбирает…', offline: 'ИИ недоступен — офлайн-правила (слабее)', done: 'Разбор готов',
@@ -513,7 +515,7 @@ function incidents() {
   });
   // Хронология: соңғы шағым уақыты бойынша, жаңасы жоғарыда; расталғандар төменде
   const lastTs = inc => Math.max(0, ...inc.items.map(cTs));
-  return list.sort((a, b) => isConfirmed(a.key) - isConfirmed(b.key) || lastTs(b) - lastTs(a) || URG.indexOf(b.urgency) - URG.indexOf(a.urgency));
+  return list.sort((a, b) => isReturned(b.key) - isReturned(a.key) || isConfirmed(a.key) - isConfirmed(b.key) || lastTs(b) - lastTs(a) || URG.indexOf(b.urgency) - URG.indexOf(a.urgency));
 }
 
 // ---------- Аудан → жауапты диспетчер ----------
@@ -566,7 +568,7 @@ function renderIncidents() {
         ${inc.manual ? `<span class="tag man">${esc(t('manual'))}</span>` : ''}
         ${inc.low ? `<span class="tag u-высокий">${esc(t('lowConf'))}</span>` : ''}
         ${done ? `<span class="tag ok">✓ ${esc(t('confirmed'))}</span>` : ''}
-        ${fbOf(inc.key).some(f => f.ok === false) ? `<span class="tag u-критичный">${esc(t('fbBadTag'))}</span>` : ''}
+        ${isReturned(inc.key) ? `<span class="tag u-критичный">↩ ${esc(t('returned'))}</span>` : fbOf(inc.key).some(f => f.ok === false) ? `<span class="tag u-критичный">${esc(t('fbBadTag'))}</span>` : ''}
       </div>
       ${inc.gist ? `<div class="hint" style="margin:4px 0">${esc(t('gist'))}: ${esc(inc.gist)}</div>` : ''}
       <div class="where">
@@ -1083,6 +1085,13 @@ function fbOf(key) {
   const all = SH.fb.filter(f => f.key === key);
   const last = Math.max(0, ...all.map(f => f.done_id || 0));
   return all.filter(f => (f.done_id || 0) === last);
+}
+// Тұрғын 👎 деді, ал диспетчер әлі қайта жібермеді — инцидент қайта ашық, тізімде ең жоғарыда
+function isReturned(key) {
+  const fb = fbOf(key);
+  if (!fb.some(f => f.ok === false)) return false;
+  const doneId = Math.max(...fb.map(f => f.done_id || 0));
+  return !actsOf(key).some(a => a.action === 'send' && a.id > doneId);
 }
 function fbHtml(key) {
   const fb = fbOf(key);
