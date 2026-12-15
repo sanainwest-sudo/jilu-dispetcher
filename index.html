@@ -102,10 +102,12 @@
     <h2><span class="step">1</span><span data-t="vTitle"></span></h2>
     <div id="vTodo">
       <p class="hint" data-t="vHint"></p>
-      <a class="btn tg" id="vBtn" target="_blank" rel="noopener" data-t="vBtn"></a>
-      <p class="hint" id="vWait" hidden data-t="vWait"></p>
+      <input type="tel" id="phoneIn" inputmode="tel" autocomplete="tel" placeholder="+7 7__ ___ __ __" maxlength="18">
+      <p class="hint" id="vErr" hidden data-t="vErr"></p>
+      <button class="btn" id="vBtn" type="button" style="margin-top:10px" data-t="vBtn"></button>
     </div>
     <p id="vDone" class="ok" hidden></p>
+    <button class="btn light" id="vEdit" type="button" hidden data-t="vEdit" style="margin-top:8px"></button>
   </div>
 
   <!-- 2. Шағым -->
@@ -154,22 +156,22 @@
 <script>
 const T = {
   kk: {
-    title: 'Жылу шағымы', subtitle: 'Атырау — жылу диспетчеріне тікелей', vTitle: 'Нөміріңізді растаңыз',
-    vHint: 'Спамнан қорғау. Telegram ашылады — «Нөмірді растау» батырмасын басыңыз. Нөмір тек диспетчерге көрінеді.',
-    vBtn: 'Telegram арқылы растау', vWait: 'Telegram-да растауды күтудеміз…', vDone: 'Нөмір расталды',
-    fTitle: 'Шағым', lockHint: 'Алдымен 1-қадамда нөмірді растаңыз.', photoOn: '✓ Фото қосылды', geoOn: '✓ Орын қосылды', ph: 'Мекенжай (көше, үй, пәтер) және не болды. Мысалы: Азаттық 48, 12 пәтер, батарея суық',
+    title: 'Жылу шағымы', subtitle: 'Атырау — жылу диспетчеріне тікелей', vTitle: 'Телефон нөміріңіз',
+    vHint: 'Диспетчер осы нөмір арқылы хабарласады. Нөмір тек диспетчерге көрінеді.',
+    vBtn: 'Жалғастыру', vErr: 'Нөмірді толық жазыңыз: +7 7XX XXX XX XX', vEdit: 'Нөмірді өзгерту', vDone: 'Нөмір',
+    fTitle: 'Шағым', lockHint: 'Алдымен 1-қадамда нөміріңізді жазыңыз.', photoOn: '✓ Фото қосылды', geoOn: '✓ Орын қосылды', ph: 'Мекенжай (көше, үй, пәтер) және не болды. Мысалы: Азаттық 48, 12 пәтер, батарея суық',
     geo: '📍 Орынды қосу', photo: '📷 Фото', send: 'Жіберу', geoOk: 'Орын қосылды', geoNo: 'Орынды алу мүмкін болмады — мекенжайды мәтінмен жазыңыз',
-    sending: 'Жіберілуде…', accepted: 'Қабылданды ✅ №{id}: {addr}. Диспетчер растағанда Telegram-ға хабарлаймыз.',
+    sending: 'Жіберілуде…', accepted: 'Қабылданды ✅ №{id}: {addr}. Диспетчер көрсетілген нөмір арқылы хабарласады.',
     answer: 'Жауабыңыз', reply: 'Жауап беру', noBot: 'Бот қазір қосылмаған — кейінірек көріңіз.',
     instTitle: 'Телефонға орнату', instHint: 'Келесі жолы бір басумен ашу үшін басты экранға қосыңыз.', install: 'Орнату',
   },
   ru: {
-    title: 'Жалоба на отопление', subtitle: 'Атырау — напрямую диспетчеру теплосети', vTitle: 'Подтвердите номер',
-    vHint: 'Защита от спама. Откроется Telegram — нажмите «Подтвердить номер». Номер видит только диспетчер.',
-    vBtn: 'Подтвердить через Telegram', vWait: 'Ждём подтверждения в Telegram…', vDone: 'Номер подтверждён',
-    fTitle: 'Жалоба', lockHint: 'Сначала подтвердите номер в шаге 1.', photoOn: '✓ Фото добавлено', geoOn: '✓ Место добавлено', ph: 'Адрес (улица, дом, квартира) и что случилось. Например: Азаттык 48, кв 12, батареи холодные',
+    title: 'Жалоба на отопление', subtitle: 'Атырау — напрямую диспетчеру теплосети', vTitle: 'Ваш номер телефона',
+    vHint: 'Диспетчер свяжется с вами по этому номеру. Номер видит только диспетчер.',
+    vBtn: 'Продолжить', vErr: 'Введите номер полностью: +7 7XX XXX XX XX', vEdit: 'Изменить номер', vDone: 'Номер',
+    fTitle: 'Жалоба', lockHint: 'Сначала укажите номер в шаге 1.', photoOn: '✓ Фото добавлено', geoOn: '✓ Место добавлено', ph: 'Адрес (улица, дом, квартира) и что случилось. Например: Азаттык 48, кв 12, батареи холодные',
     geo: '📍 Добавить место', photo: '📷 Фото', send: 'Отправить', geoOk: 'Место добавлено', geoNo: 'Не удалось получить место — напишите адрес текстом',
-    sending: 'Отправляем…', accepted: 'Принято ✅ №{id}: {addr}. Сообщим в Telegram, когда диспетчер подтвердит.',
+    sending: 'Отправляем…', accepted: 'Принято ✅ №{id}: {addr}. Диспетчер свяжется с вами по указанному номеру.',
     answer: 'Ваш ответ', reply: 'Ответить', noBot: 'Бот сейчас не подключён — попробуйте позже.',
     instTitle: 'Установить на телефон', instHint: 'Добавьте на главный экран, чтобы открывать в одно касание.', install: 'Установить',
   },
@@ -184,7 +186,7 @@ function applyLang() {
   document.getElementById('langBtn').textContent = lang === 'kk' ? 'RU' : 'ҚАЗ';
   document.querySelectorAll('[data-lang]').forEach(el => el.classList.toggle('on', el.dataset.lang === lang));
   if (typeof markBtns === 'function') markBtns();
-  if (state.phone) document.getElementById('vDone').textContent = `✅ ${t('vDone')}: ${state.phone}`;
+  if (state.phone) document.getElementById('vDone').textContent = `✅ ${t('vDone')}: ${fmtPhone(state.phone)}`;
 }
 document.getElementById('langBtn').onclick = () => { lang = lang === 'kk' ? 'ru' : 'kk'; localStorage.setItem('cmp-lang', lang); applyLang(); };
 
@@ -198,39 +200,42 @@ async function api(action, body) {
   return j;
 }
 
-// ---------- 1. Растау: сессия коды браузерде сақталады ----------
-const state = { code: localStorage.getItem('cmp-code') || '', phone: '', lat: null, lon: null, photo: null, waitId: null };
-async function initVerify() {
-  if (state.code) {
-    const s = await api('status', { code: state.code }).catch(() => null);
-    if (s && s.verified) return verified(s.phone);
-  }
-  const r = await api('start', {}).catch(() => ({}));
-  if (!r.link) { document.getElementById('vTodo').innerHTML = `<p class="msg err">${esc(t('noBot'))}</p>`; return; }
-  state.code = r.code; localStorage.setItem('cmp-code', r.code);
-  const b = document.getElementById('vBtn');
-  b.href = r.link;
-  b.onclick = () => { document.getElementById('vWait').hidden = false; poll(); };
+// ---------- 1. Телефон нөмірі: браузерде сақталады, келесі жолы қайта сұралмайды ----------
+const state = { phone: '', lat: null, lon: null, photo: null, waitId: null };
+// +7 / 8 / 7 басталған 11 сан → +77XXXXXXXXX; қате болса ''
+function normPhone(v) {
+  let d = String(v).replace(/\D/g, '');
+  if (d.length === 11 && (d[0] === '8' || d[0] === '7')) d = d.slice(1);
+  return d.length === 10 && d[0] === '7' ? '+7' + d : '';
 }
-let polling = false;
-async function poll() {
-  if (polling) return;
-  polling = true;
-  for (let i = 0; i < 150; i++) {  // 5 минут
-    const s = await api('status', { code: state.code }).catch(() => null);
-    if (s && s.verified) { polling = false; return verified(s.phone); }
-    await new Promise(r => setTimeout(r, 2000));
-  }
-  polling = false;
+const fmtPhone = p => p.replace(/^\+7(\d{3})(\d{3})(\d{2})(\d{2})$/, '+7 $1 $2 $3 $4');
+const phoneIn = document.getElementById('phoneIn');
+function savePhone() {
+  const p = normPhone(phoneIn.value);
+  document.getElementById('vErr').hidden = !!p;
+  if (p) { localStorage.setItem('cmp-phone', p); verified(p); }
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && state.code && !state.phone) poll(); });
+document.getElementById('vBtn').onclick = savePhone;
+phoneIn.addEventListener('keydown', e => { if (e.key === 'Enter') savePhone(); });
+document.getElementById('vEdit').onclick = () => {
+  state.phone = ''; phoneIn.value = '';
+  document.getElementById('vTodo').hidden = false;
+  document.getElementById('vDone').hidden = true; document.getElementById('vEdit').hidden = true;
+  document.getElementById('vCard').classList.remove('done');
+  document.getElementById('fCard').classList.add('lock');
+  phoneIn.focus();
+};
 function verified(phone) {
   state.phone = phone;
   document.getElementById('vTodo').hidden = true;
-  document.getElementById('vDone').hidden = false;
+  document.getElementById('vDone').hidden = false; document.getElementById('vEdit').hidden = false;
   document.getElementById('vCard').classList.add('done');
   document.getElementById('fCard').classList.remove('lock');
   applyLang();
+}
+function initVerify() {
+  const p = normPhone(localStorage.getItem('cmp-phone') || '');
+  if (p) verified(p);
 }
 
 // ---------- 2. Шағым: орын, фото, жіберу ----------
@@ -271,7 +276,7 @@ const result = document.getElementById('result'), sendBtn = document.getElementB
 async function submit(body) {
   sendBtn.disabled = true; result.innerHTML = `<p class="hint">${esc(t('sending'))}</p>`;
   try {
-    const r = await api('complaint', { code: state.code, lat: state.lat, lon: state.lon, photo: state.photo, ...body });
+    const r = await api('complaint', { phone: state.phone, lat: state.lat, lon: state.lon, photo: state.photo, ...body });
     if (r.need_clarify) {
       state.waitId = r.num;
       result.innerHTML = `<div class="msg ask">${esc(r.question)}</div>

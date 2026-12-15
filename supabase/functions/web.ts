@@ -1,6 +1,6 @@
 // Тұрғын сайты және диспетчер пульті (analyze, notify — тек кірген диспетчер).
-// Тұрғын сайты: нөмір Telegram арқылы расталады, сосын шағым (фото, орын, нақтылау)
-import { analyze, analyzeComplaint, both, CORS, db, getBotName, json, overLimit, savePhoto, send, T } from './core.ts';
+// Тұрғын сайты: тұрғын нөмірін өзі жазады, сосын шағым (фото, орын, нақтылау)
+import { analyze, analyzeComplaint, both, CORS, db, getBotName, json, overLimit, PROBLEM_KK, savePhoto, send, T, tg } from './core.ts';
 
 const MAX_PHOTO = 6_000_000; // base64 жолының ұзындығы
 
@@ -10,13 +10,33 @@ async function session(code: unknown) {
   return data?.verified_at ? data : null;
 }
 
-async function isDispatcher(req: Request) {
+// Сайттан Telegram-сыз шағым: бір нөмірден сағатына шек (спамды тежеу)
+async function phoneOverLimit(phone: string) {
+  const since = new Date(Date.now() - 3600_000).toISOString();
+  const { count } = await db.from('complaints').select('num', { count: 'exact', head: true })
+    .eq('phone', phone).is('chat_id', null).gte('updated_at', since);
+  return (count ?? 0) >= 10;
+}
+
+// Кірген диспетчер (аты әрекеттер тарихына жазылады), әйтпесе null
+async function dispatcherOf(req: Request) {
   const jwt = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
-  if (!jwt) return false;
+  if (!jwt) return null;
   const { data } = await db.auth.getUser(jwt);
-  if (!data?.user) return false;
-  const { data: d } = await db.from('dispatchers').select('user_id').eq('user_id', data.user.id).maybeSingle();
-  return !!d;
+  if (!data?.user) return null;
+  const { data: d } = await db.from('dispatchers').select('user_id, name').eq('user_id', data.user.id).maybeSingle();
+  return d ? { id: d.user_id, name: d.name || data.user.email?.split('@')[0] || '' } : null;
+}
+
+// КСК-ға / сантехникке тапсырма: екі тілде, «Қабылдадым / Орындалды» батырмаларымен
+// deno-lint-ignore no-explicit-any
+function taskText(inc: any, by: string, note: string) {
+  const L = (s: unknown) => String(s ?? '').slice(0, 300);
+  const map = Number.isFinite(inc.lat) ? `\n🗺 https://www.google.com/maps?q=${inc.lat},${inc.lon}` : '';
+  return `🔥 Жаңа тапсырма / Новая заявка\n📍 ${L(inc.title)}\n`
+    + `⚠️ ${L(PROBLEM_KK[inc.problem] ?? inc.problem)} / ${L(inc.problem)} · ${L(inc.urgency)}\n`
+    + `👥 ${Number(inc.count) || 1} шағым / жалоб${inc.apts ? ` · пәтер/кв: ${L(inc.apts)}` : ''}${inc.entr ? ` · подъезд: ${L(inc.entr)}` : ''}`
+    + `${inc.gist ? `\n💬 ${L(inc.gist)}` : ''}${map}${note ? `\n📝 ${note}` : ''}\n👤 Диспетчер: ${by}`;
 }
 
 Deno.serve(async (req) => {
@@ -40,16 +60,23 @@ Deno.serve(async (req) => {
   }
 
   if (d.action === 'complaint') {
-    const s = await session(d.code);
-    if (!s) return json({ error: 'Нөмір расталмаған / Номер не подтверждён' }, 403);
-    if (await overLimit(s.chat_id)) return json({ error: 'Хабар тым көп / Слишком много сообщений' }, 429);
+    // Сайттан: Telegram растауынсыз, тұрғын нөмірін өзі жазады (+77XXXXXXXXX). Ескі сессия коды да жұмыс істей береді.
+    // deno-lint-ignore no-explicit-any
+    let s: any = d.code ? await session(d.code) : null;
+    if (!s) {
+      const phone = String(d.phone ?? '');
+      if (!/^\+77\d{9}$/.test(phone)) return json({ error: 'Нөмірді толық жазыңыз / Укажите номер полностью' }, 400);
+      s = { chat_id: null, phone };
+    }
+    if (s.chat_id ? await overLimit(s.chat_id) : await phoneOverLimit(s.phone)) return json({ error: 'Хабар тым көп / Слишком много сообщений' }, 429);
     const text = String(d.text ?? '').trim().slice(0, 1000);
     if (!text) return json({ error: 'Мәтін бос / Пустой текст' }, 400);
     const lat = Number.isFinite(d.lat) ? d.lat : null, lon = Number.isFinite(d.lon) ? d.lon : null;
     // deno-lint-ignore no-explicit-any
     let c: any;
     if (d.num) {  // нақтылау сұрағына жауап — тек өз шағымы
-      const { data } = await db.from('complaints').select('*').eq('num', d.num).eq('chat_id', s.chat_id).maybeSingle();
+      const own = db.from('complaints').select('*').eq('num', d.num);
+      const { data } = await (s.chat_id ? own.eq('chat_id', s.chat_id) : own.is('chat_id', null).eq('phone', s.phone)).maybeSingle();
       if (!data) return json({ error: 'Шағым табылмады' }, 404);
       ({ data: c } = await db.from('complaints').update({ text: `${data.text}\nОтвет жителя: ${text}`, ...(lat !== null ? { lat, lon } : {}) })
         .eq('num', data.num).select().single());
@@ -66,8 +93,36 @@ Deno.serve(async (req) => {
     return json({ num: c.num, id: c.code, need_clarify: p.need_clarify, question: p.question ?? '',
       addr: `${p.street ?? ''} ${p.house ?? ''}`.trim(), problem: p.problem, lang: p.lang });
   }
-  if (d.action === 'analyze' || d.action === 'notify') {
-    if (!(await isDispatcher(req))) return json({ error: 'Тек диспетчер / Только диспетчер' }, 401);
+  // deno-lint-ignore no-explicit-any
+  let me: any = null;
+  if (d.action === 'analyze' || d.action === 'notify' || d.action === 'dispatch') {
+    me = await dispatcherOf(req);
+    if (!me) return json({ error: 'Тек диспетчер / Только диспетчер' }, 401);
+  }
+
+  if (d.action === 'dispatch') {
+    const inc = d.inc ?? {};
+    const role = d.role === 'chair' ? 'chair' : 'plumber';
+    const key = String(inc.key ?? '').slice(0, 200), note = String(d.note ?? '').trim().slice(0, 300);
+    if (!key) return json({ error: 'Инцидент жоқ' }, 400);
+    const { data: k } = await db.from('ksk').select('*').eq('id', String(d.ksk ?? '')).maybeSingle();
+    if (!k) return json({ error: 'КСК табылмады' }, 404);
+    const chat = role === 'chair' ? k.chair_chat : k.plumber_chat;
+    if (!chat) {  // Telegram бот адамға бірінші жаза алмайды — алдымен ботқа сілтемемен кіру керек
+      const bot = await getBotName();
+      return json({ error: 'not_linked', link: `https://t.me/${bot}?start=ksk_${role === 'chair' ? k.chair_invite : k.plumber_invite}` }, 409);
+    }
+    const { data: act, error } = await db.from('incident_actions').insert({ key, title: String(inc.title ?? '').slice(0, 200), action: 'send',
+      ksk_id: k.id, role, by_user: me.id, by_name: me.name, note: note || null }).select().single();
+    if (error) return json({ error: error.message }, 500);
+    const sent = await tg('sendMessage', { chat_id: chat, text: taskText(inc, me.name, note), reply_markup: { inline_keyboard: [
+      [{ text: '✅ Қабылдадым / Принял', callback_data: `a:${act.id}:accept` }],
+      [{ text: '🔧 Орындалды / Выполнено', callback_data: `a:${act.id}:done` }]] } });
+    if (!sent) {  // жіберілмесе — тарихта қалмасын
+      await db.from('incident_actions').delete().eq('id', act.id);
+      return json({ error: 'Telegram жібермеді / Telegram не доставил' }, 502);
+    }
+    return json({ ok: true, id: act.id });
   }
   if (d.action === 'analyze') {
     const items = (Array.isArray(d.items) ? d.items : []).slice(0, 80)
