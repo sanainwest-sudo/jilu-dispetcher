@@ -89,6 +89,7 @@
   .cmp .act { display: flex; gap: 6px; margin-top: 4px; align-items: center; flex-wrap: wrap; }
   .cmp select { padding: 4px 8px; font-size: 12.5px; border-radius: 8px; }
   .linkbtn { border: 0; background: none; color: var(--accent); cursor: pointer; font-size: 12.5px; padding: 0; }
+  .acts { margin: 8px 0 4px; padding: 8px 10px; border-radius: 10px; background: var(--card); font-size: 13px; color: var(--muted); display: grid; gap: 2px; }
   .inc .foot { display: flex; gap: 8px; margin-top: 12px; align-items: center; flex-wrap: wrap; }
 
   .clar { background: var(--card2); border-radius: 14px; padding: 14px; margin-bottom: 10px; }
@@ -150,6 +151,7 @@
     <p data-t="subtitle"></p>
   </div>
   <div class="top-links">
+    <span id="meName" class="hint"></span>
     <span id="botState"></span>
     <a href="./" target="_blank" data-t="openForm"></a>
     <button id="outBtn" type="button" title="Шығу / Выйти">⎋</button>
@@ -270,6 +272,7 @@ const T = {
     magTitle: '⚠ Магистраль күдігі', magNear: 'бір-біріне жақын үйлерде жылу жоқ', magPhoto: 'магистральдан фото бар', magCheck: 'Жеке үйлерге бригада жібермей тұрып, магистраль мен жылу пунктін тексеріңіз.',
     magTag: 'магистраль?', mapHint: 'Орыннан түсірілген фотолар. Түсі — не түсірілгені. Бір-біріне 1 км ішіндегі жылусыз үйлер мен магистраль фотосы — ортақ себептің белгісі.',
     full: 'Жад толды — ескі фотоларды өшіріңіз', delPhoto: 'Фотоны өшіру',
+    act: { confirm: '✓ расталды', unconfirm: '↩ растау болдырылмады', send: '📤 жіберілді', accept: '✅ қабылдады', done: '🔧 орындалды' }, rChair: 'төраға', rPlumber: 'сантехник',
     botOn: '🤖 Telegram-бот қосулы', botOff: 'Telegram-бот өшірулі', newTg: 'Жаңа шағым:', notified: 'Telegram: {n} тұрғынға хабар жіберілді', askedBot: 'бот тұрғыннан сұрады', lowConf: '⚠ ЖИ сенімсіз — тексеріңіз', gist: 'Мәні',
     openForm: 'Тұрғын беті (сайт)',
     p: { 'нет отопления': 'Жылу жоқ', 'слабо греет': 'Әлсіз жылиды', 'воздух/шум': 'Ауа / шу', 'течь': 'Су ағу', 'другое': 'Басқа' },
@@ -300,6 +303,7 @@ const T = {
     magTitle: '⚠ Подозрение на магистраль', magNear: 'нет отопления в соседних домах', magPhoto: 'есть фото с магистрали', magCheck: 'Прежде чем слать бригады по домам — проверьте магистраль и тепловой пункт.',
     magTag: 'магистраль?', mapHint: 'Фото, снятые на месте. Цвет — что снято. Дома без тепла в пределах 1 км друг от друга и фото с магистрали — признак общей причины.',
     full: 'Память заполнена — удалите старые фото', delPhoto: 'Удалить фото',
+    act: { confirm: '✓ подтверждено', unconfirm: '↩ подтверждение отменено', send: '📤 отправлено', accept: '✅ принял', done: '🔧 выполнено' }, rChair: 'председатель', rPlumber: 'сантехник',
     botOn: '🤖 Telegram-бот подключён', botOff: 'Telegram-бот выключен', newTg: 'Новая жалоба:', notified: 'Telegram: сообщение отправлено {n} жителям', askedBot: 'бот спросил жителя', lowConf: '⚠ ИИ не уверен — проверьте', gist: 'Суть',
     openForm: 'Страница жителя (сайт)',
     p: { 'нет отопления': 'Нет отопления', 'слабо греет': 'Слабо греет', 'воздух/шум': 'Воздух / шум', 'течь': 'Течь', 'другое': 'Другое' },
@@ -414,7 +418,7 @@ function incidents() {
       // Мәні: ең шұғыл шағымның ЖИ қысқаша сипаттамасы
       gist: [...ps].sort((a, b) => URG.indexOf(b.urgency) - URG.indexOf(a.urgency))[0]?.summary || '' };
   });
-  return list.sort((a, b) => !!S.confirmed[a.key] - !!S.confirmed[b.key] || URG.indexOf(b.urgency) - URG.indexOf(a.urgency) || b.items.length - a.items.length);
+  return list.sort((a, b) => isConfirmed(a.key) - isConfirmed(b.key) || URG.indexOf(b.urgency) - URG.indexOf(a.urgency) || b.items.length - a.items.length);
 }
 
 function renderStats(incs) {
@@ -422,7 +426,7 @@ function renderStats(incs) {
   const pend = S.complaints.filter(c => !c.p).length;
   document.getElementById('stats').innerHTML = [
     ['', n, t('sComplaints')], ['big', incs.length, t('sIncidents')], ['', clar, t('sClar')],
-    ['', Object.keys(S.confirmed).filter(k => incs.some(i => i.key === k)).length, t('sConfirmed')],
+    ['', incs.filter(i => isConfirmed(i.key)).length, t('sConfirmed')],
   ].concat(pend ? [['', pend, t('sPending')]] : [])
     .map(([cls, v, l]) => `<div class="stat ${cls}"><b>${v}</b><span>${esc(l)}</span></div>`).join('');
   const b = document.getElementById('clarBadge');
@@ -436,7 +440,7 @@ function renderIncidents() {
   if (!S.complaints.some(c => c.p)) { box.innerHTML = `<div class="empty">${esc(t('empty'))}</div>`; return; }
   const opts = incs.map(i => `<option value="${esc(i.key)}">${esc(i.title)} — ${esc(T[lang].p[i.problem])}</option>`).join('');
   box.innerHTML = incs.map(inc => {
-    const done = !!S.confirmed[inc.key];
+    const done = isConfirmed(inc.key);
     return `<div class="inc u-${inc.urgency} ${done ? 'done' : ''}" data-key="${esc(inc.key)}">
       <h3>${esc(inc.title)}</h3>
       <div class="meta">
@@ -453,6 +457,7 @@ function renderIncidents() {
         ${inc.entr.length ? `${esc(t('entr'))}: ${esc(inc.entr.join(', '))} · ` : ''}${inc.apts.length ? `${esc(t('apts'))}: ${esc(inc.apts.join(', '))} · ` : ''}
         ${inc.first ? `${esc(t('first'))} ${esc(inc.first)}${inc.last !== inc.first ? `, ${esc(t('last'))} ${esc(inc.last)}` : ''}` : ''}
       </div>
+      ${actsOf(inc.key).length ? `<div class="acts">${actsOf(inc.key).slice(-4).map(x => `<div>${esc(actText(x))}</div>`).join('')}</div>` : ''}
       <details ${inc.items.length <= 2 ? 'open' : ''}><summary>${esc(t('showTexts'))}</summary>
         ${inc.items.map(c => `<div class="cmp">
           <div class="txt"><b>${esc(c.id)}</b> <span class="hint">${esc(c.time)} ${esc(c.channel)}${c.phone ? ' · 📱 ' + esc(c.phone) : ''}</span>${lowConf(c) ? ` <span class="tag u-высокий">${esc(t('lowConf'))}</span>` : ''} ${esc(fullText(c))}</div>
@@ -478,12 +483,12 @@ document.getElementById('incidents').addEventListener('click', e => {
   if (b.dataset.photoAdd) return openPhoto(b.dataset.photoAdd);
   if (b.dataset.confirm) {
     const key = b.dataset.confirm, inc = incidents().find(i => i.key === key);
-    S.confirmed[key] = true;
+    addAction(key, 'confirm');
     const nums = inc.items.filter(c => c.remote && c.num).map(c => c.num);
     if (nums.length) api('notify', { nums, addr: inc.title })
       .then(r => status.textContent = t('notified').replace('{n}', r.sent)).catch(e => status.textContent = e.message);
   }
-  else if (b.dataset.unconfirm) delete S.confirmed[b.dataset.unconfirm];
+  else if (b.dataset.unconfirm) addAction(b.dataset.unconfirm, 'unconfirm');
   else if (b.dataset.detach) {
     const c = S.complaints.find(x => x.id === b.dataset.detach);
     c.manualKey = 'solo|' + c.id; S.fixes++;
@@ -501,6 +506,14 @@ document.getElementById('incidents').addEventListener('change', e => {
   c.manualKey = s.value; S.fixes++;
   save(); renderAll(); flash(s.value);
 });
+// Әрекет жолы: «12:40 · Айгерім: расталды», «12:41 · жіберілді → КСК Демо-1 (сантехник)»
+function actText(x) {
+  const tm = new Date(x.created_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+  const k = SH.ksk.find(q => q.id === x.ksk_id);
+  const to = k ? ` → ${k.name}${x.role ? ` (${t(x.role === 'chair' ? 'rChair' : 'rPlumber')})` : ''}` : '';
+  const who = x.by_name || (x.by_user && SH.names[x.by_user]) || '';
+  return `${tm} · ${T[lang].act[x.action]}${to}${who ? ` · ${who}` : ''}${x.note ? ` — «${x.note}»` : ''}`;
+}
 function flash(key) {
   const el = [...document.querySelectorAll('.inc')].find(x => x.dataset.key === key);
   if (!el) return;
@@ -884,6 +897,35 @@ async function pullInbox() {
 
 function renderAll() { renderMag(); renderMap(); renderIncidents(); renderClar(); renderAllTable(); renderAcc(); }
 
+// ---------- Ортақ күй: растау, жіберу — базада, бүкіл диспетчерлер бірден көреді ----------
+const SH = { actions: [], ksk: [], names: {}, me: null };
+async function loadShared() {
+  const [a, k, d] = await Promise.all([
+    sb.from('incident_actions').select('*').order('id').limit(2000),
+    sb.from('ksk').select('*').order('id'),
+    sb.from('dispatchers').select('user_id, name'),
+  ]);
+  if (a.error) { status.textContent = '⚠ ' + a.error.message; return; }
+  SH.actions = a.data; SH.ksk = k.data || [];
+  (d.data || []).forEach(x => SH.names[x.user_id] = x.name || '');
+  renderAll();
+}
+const actsOf = key => SH.actions.filter(x => x.key === key);
+// Соңғы растау/болдырмау шешеді
+function isConfirmed(key) {
+  const last = actsOf(key).filter(x => x.action === 'confirm' || x.action === 'unconfirm').at(-1);
+  return last ? last.action === 'confirm' : false;
+}
+async function addAction(key, action, extra = {}) {
+  const inc = incidents().find(i => i.key === key);
+  const row = { key, title: inc ? inc.title : key, action, by_user: SH.me.id, by_name: SH.me.name, ...extra };
+  const { data, error } = await sb.from('incident_actions').insert(row).select().single();
+  if (error) { status.textContent = '⚠ ' + error.message; return null; }
+  if (!SH.actions.some(x => x.id === data.id)) SH.actions.push(data);
+  renderAll();
+  return data;
+}
+
 // ---------- Іске қосу: алдымен кіру ----------
 try { S = JSON.parse(localStorage.getItem(SKEY)) || S; } catch {}
 applyLang();
@@ -896,6 +938,16 @@ function start(session) {
   if (!S.complaints.length) loadDemo();
   const h = location.hash.slice(1);
   if (['inc', 'clar', 'map', 'all', 'acc'].includes(h)) openTab(h);
+  SH.me = { id: session.user.id, name: session.user.email.split('@')[0] };
+  sb.from('dispatchers').select('name').eq('user_id', session.user.id).maybeSingle()
+    .then(({ data }) => { if (data && data.name) SH.me.name = data.name; document.getElementById('meName').textContent = '👤 ' + SH.me.name; });
+  loadShared();
+  // Басқа диспетчердің әрекеті бірден келеді
+  sb.channel('actions').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'incident_actions' }, ({ new: row }) => {
+    if (SH.actions.some(x => x.id === row.id)) return;
+    SH.actions.push(row); renderAll();
+    if (row.by_user !== SH.me.id) { status.textContent = actText(row); flash(row.key); }
+  }).subscribe();
   pullInbox(); geocodeAll();
   // Жаңа шағым бірден (Realtime), қосымша — әр 20 секунд
   sb.channel('complaints').on('postgres_changes', { event: '*', schema: 'public', table: 'complaints' }, () => pullInbox()).subscribe();
