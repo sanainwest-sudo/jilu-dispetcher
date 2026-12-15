@@ -80,6 +80,11 @@
     background: var(--warn); color: #fff; font-weight: 700; font-size: max(11px, calc(var(--u) * 1.2)); }
   .shot h1 { font-size: calc(var(--u) * 3.9); max-width: none; }
   .slide.cover .shot h1 { font-size: calc(var(--u) * 7); }
+  /* Кең скрин (пульт, әкімдік): мәтін бағаны тар, сурет үлкен */
+  .shot.wide { grid-template-columns: calc(var(--u) * 33) 1fr; gap: calc(var(--u) * 2.4); }
+  .shot.wide .pic img { max-width: 100%; max-height: calc(var(--u) * 44); }
+  .shot.wide h1 { font-size: calc(var(--u) * 3.3); }
+  .shot.wide .list li { font-size: max(13px, calc(var(--u) * 1.55)); padding: calc(var(--u) * .9) calc(var(--u) * 1.4); }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 2.4); }
   .two h3 { margin: 0 0 calc(var(--u) * 1); font-size: max(13px, calc(var(--u) * 1.6)); color: var(--muted); font-weight: 600; }
 
@@ -170,7 +175,7 @@ const DECK = [
   { tag: 'Диспетчер', title: 'Пульт: әр диспетчер — өз ауданы',
     bullets: ['Аудандар бекітілген: Диспетчер-1 — Орталық, 2 — Нұрсая, 3 — Авангард*', '«Беру» — кім жүргізіп жатыр, бәріне бірден көрінеді (Realtime)',
       'КСК не ОСИ мекенжай бойынша өзі таңдалады — бір батырмамен Telegram-ға тапсырма', 'Тұрғын 👎 басса — инцидент «Қайтарылды» белгісімен жоғарыға шығады'],
-    img: { src: 'img/pult.png' } },
+    img: { src: 'img/pult.png', wide: 1 } },
   { tag: 'КСК / сантехник', title: 'Тапсырма Telegram-ға келеді',
     bullets: ['Мекенжай, мәселе, шағым саны — бір хабарламада', '«Қабылдадым» → «Орындалды» — екі батырма, уақыты жазылады',
       '«Орындалды» → тұрғынға автоматты сұрақ: шешілді ме?'],
@@ -178,7 +183,7 @@ const DECK = [
   { tag: 'Әкімдік', title: 'Есеп: кім қалай жұмыс істеді',
     bullets: ['Әр кезең уақыты: шағым → жіберу → қабылдау → орындау', 'КСК / ОСИ / сантехник рейтингі: жылдамдық, растау, қайтарым, кешігу',
       'Плитканы басса — сол шағымдар тізімі', 'Тек оқу: телефон мен шағым мәтіні көрінбейді; Excel-ге шығару'],
-    img: { src: 'img/akimat.png', demo: 1 } },
+    img: { src: 'img/akimat.png', wide: 1 } },
   { tag: 'Тірі демо', title: 'Көрсетеміз',
     bullets: ['Ботқа шағым: «Сатпаев 50, жылу жоқ» → ЖИ мекенжайды алды', 'Пульт → Орталық диспетчері «Беру» → КСК-ға жіберу',
       'Сантехник: Қабылдадым → Орындалды → тұрғынға сұрақ', 'Тұрғын 👍 / 👎 → әкімдік есебінде мерзім'],
@@ -191,7 +196,7 @@ const DECK = [
   { tag: 'Әрі қарай', title: 'Енгізу',
     bullets: ['Мекенжайды үйлер тізілімімен тексеру', 'Нақты КСК/ОСИ тізімі және әкімдіктің мерзім нормативі', 'WhatsApp және колл-орталық арнасы', 'Жылу желісінің сызбасы → қай магистраль екенін анықтау'] },
   { cover: 1, tag: 'Рақмет', title: 'Сұрақтарға дайынбыз', links: ALL_LINKS,
-    note: '*КСК, ОСИ және аудандар — демо. Әкімдік есебіндегі тарих — ДЕМО-деректер. Шағымдар — бүгінгі тесттен.' },
+    note: '*КСК, ОСИ және аудандар — демо. Шағымдар мен әкімдік есебі — бүгінгі тесттен.' },
 ];
 
 /* ===== Слайдтарды салу ===== */
@@ -214,7 +219,7 @@ function textPart(s) {
 $('#brandName').textContent = TEAM;
 $('#stage').innerHTML = DECK.map((s, i) => `<section class="slide${s.cover ? ' cover' : ''}">
   <div class="tag">${esc(s.tag || '')}</div>
-  <div class="body">${s.img ? `<div class="shot"><div>${textPart(s)}</div>${picHtml(s.img)}</div>` : textPart(s)}</div>
+  <div class="body">${s.img ? `<div class="shot${s.img.wide ? ' wide' : ''}"><div>${textPart(s)}</div>${picHtml(s.img)}</div>` : textPart(s)}</div>
   <div class="foot"><span>${esc(TEAM)}</span><span>${String(i + 1).padStart(2, '0')} / ${String(DECK.length).padStart(2, '0')}</span></div>
 </section>`).join('');
 const slides = [...document.querySelectorAll('.slide')];
